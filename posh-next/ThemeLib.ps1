@@ -1,0 +1,295 @@
+﻿# ThemeLib.ps1 - Theme-Suche, Download, Rendern, SVG -> WPF
+# PROTOTYP: schreibt ausschliesslich nach ~\.posh-next. Das echte Profil, C:\_posh und die
+# .posh_*-Dateien im Benutzerordner werden nur gelesen bzw. gar nicht angefasst.
+
+$DataDir    = [IO.Path]::Combine($HOME, '.posh-next')   # immer lokal, auch wenn das Skript auf einem Netzlaufwerk liegt
+$ThemeDir   = [IO.Path]::Combine($DataDir, 'themes')
+$PreviewDir = [IO.Path]::Combine($DataDir, 'previews')
+$DemoDir    = [IO.Path]::Combine($DataDir, 'demo', 'mein-projekt')
+$LibFile    = [IO.Path]::Combine($DataDir, 'library.json')
+$ActiveFile = [IO.Path]::Combine($DataDir, 'active.json')
+foreach ($d in $ThemeDir, $PreviewDir, $DemoDir) { [void][IO.Directory]::CreateDirectory($d) }
+
+$ThemePattern = '\.omp\.(json|ya?ml|toml)$'
+$ApiHeaders   = @{ 'User-Agent' = 'posh-theme-manager'; 'Accept' = 'application/vnd.github+json' }
+
+function Get-TextHash([string]$Text) {
+  $b = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Text))
+  [Convert]::ToHexString($b, 0, 8).ToLowerInvariant()
+}
+
+function New-ThemeItem([string]$Name, [string]$Url, [string]$Author) {
+  [pscustomobject]@{ Id = (Get-TextHash $Url); Name = ($Name -replace $ThemePattern, '' -replace '^\.', ''); Url = $Url; Author = $Author }
+}
+
+# Holt alle Beitraege einer Diskussions-Kategorie. Mit angemeldetem "gh" in einem Rutsch,
+# sonst ueber die oeffentlichen Webseiten.
+function Get-DiscussionPosts([string]$Owner, [string]$Repo, [string]$Slug) {
+  if ([bool](Get-Command gh -ErrorAction Ignore)) {
+    try {
+      $q = 'query($o:String!,$r:String!){repository(owner:$o,name:$r){discussionCategories(first:25){nodes{id slug}}}}'
+      $id = ((gh api graphql -f "query=$q" -f "o=$Owner" -f "r=$Repo" 2>$null | ConvertFrom-Json).data.repository.discussionCategories.nodes | Where-Object slug -eq $Slug).id
+      if ($id) {
+        $q = 'query($o:String!,$r:String!,$id:ID!,$a:String){repository(owner:$o,name:$r){discussions(first:100,after:$a,categoryId:$id){pageInfo{hasNextPage endCursor} nodes{title url author{login} body}}}}'
+        $after = $null
+        do {
+          $arg = @('-f', "query=$q", '-f', "o=$Owner", '-f', "r=$Repo", '-f', "id=$id"); if ($after) { $arg += '-f', "a=$after" }
+          $d = (gh api graphql @arg 2>$null | ConvertFrom-Json).data.repository.discussions
+          foreach ($n in $d.nodes) { [pscustomobject]@{ Title = $n.title; Url = $n.url; Author = $n.author.login; Body = $n.body } }
+          $after = $d.pageInfo.endCursor
+        } while ($d.pageInfo.hasNextPage)
+        return
+      }
+    } catch {}
+  }
+  $nums = [Collections.Generic.List[string]]::new()
+  for ($page = 1; $page -le 20; $page++) {
+    $h = (Invoke-WebRequest "https://github.com/$Owner/$Repo/discussions/categories/${Slug}?page=$page" -TimeoutSec 30).Content
+    $new = @([regex]::Matches($h, "data-hovercard-url=`"/$Owner/$Repo/discussions/(\d+)/hovercard") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Where-Object { $_ -notin $nums })
+    if (-not $new.Count) { break }; $nums.AddRange([string[]]$new)
+  }
+  $nums | ForEach-Object -ThrottleLimit 6 -Parallel {
+    $u = "https://github.com/$using:Owner/$using:Repo/discussions/$_"
+    try { $h = (Invoke-WebRequest $u -TimeoutSec 30).Content } catch { return }
+    $title = if ($h -match '<title>(.+?) · ') { [Net.WebUtility]::HtmlDecode($Matches[1]) } else { "Diskussion $_" }
+    $author = if ($h -match 'class="author[^"]*"[^>]*>\s*([\w-]+)') { $Matches[1] } else { '' }
+    $body = if ($h -match '(?s)js-comment-body[^>]*>(.*?)</td>') { $Matches[1] } else { '' }
+    $body = $body -replace '(?s)<pre[^>]*>', "`n``````json`n" -replace '</pre>', "`n```````n" -replace '<a [^>]*href="([^"]+)"[^>]*>', ' $1 ' -replace '<[^>]+>', ''
+    [pscustomobject]@{ Title = $title; Url = $u; Author = $author; Body = [Net.WebUtility]::HtmlDecode($body) }
+  }
+}
+
+# Erkennt, was hinter einer URL steckt, und liefert alle Themes dort.
+#   github.com/<user>/<repo>[/tree/<branch>/<ordner>]  -> ganzes Repo bzw. Ordner
+#   github.com/<user>                                  -> alle Repos mit passendem Namen + Gists
+#   gist.github.com/<user>  |  gist.github.com/<user>/<id>
+#   github.com/<user>/<repo>/discussions/categories/<name> -> Links und eingefuegter Code
+#   direkte Datei (.omp.json/.yaml/.toml), auch github.com/.../blob/...
+#   beliebige Webseite                                 -> Links auf Theme-Dateien
+function Find-Themes([string]$Url) {
+  $u = $Url.Trim().TrimEnd('/')
+  if ($u -notmatch '^https?://') { $u = "https://$u" }
+  $items = [Collections.Generic.List[object]]::new()
+  $kind = ''; $title = ''
+  $hasGh = [bool](Get-Command gh -ErrorAction Ignore)
+  # Mit angemeldetem gh: 5000 Abfragen je Stunde, sonst anonym nur 60
+  $api = {
+    param($p)
+    $r = $null
+    if ($hasGh) { $j = gh api $p 2>$null; if ($LASTEXITCODE -eq 0) { $r = $j | ConvertFrom-Json } }
+    if ($null -eq $r) { $r = Invoke-RestMethod "https://api.github.com/$p" -Headers $ApiHeaders -TimeoutSec 30 }
+    $r
+  }
+  $addGist = {
+    param($g)
+    foreach ($f in $g.files.PSObject.Properties.Value) {
+      if ($f.filename -match $ThemePattern) {
+        # Ohne Commit-Hash, damit die URL immer auf die neueste Fassung zeigt
+        $raw = "https://gist.githubusercontent.com/$($g.owner.login)/$($g.id)/raw/$([Uri]::EscapeDataString($f.filename))"
+        $items.Add((New-ThemeItem $f.filename $raw $g.owner.login))
+      }
+    }
+  }
+  $addRepo = {
+    param($owner, $repo, $branch, $sub)
+    if (-not $branch) { $branch = (& $api "repos/$owner/$repo").default_branch }
+    $tree = & $api "repos/$owner/$repo/git/trees/$([Uri]::EscapeDataString($branch))?recursive=1"
+    $files = @($tree.tree | Where-Object { $_.type -eq 'blob' -and $_.path -match $ThemePattern -and $_.path -notmatch '(^|/)(test|tests|testdata)/' })
+    if ($sub) { $files = @($files | Where-Object { $_.path.StartsWith("$sub/") }) }
+    foreach ($f in $files) {
+      $p = ($f.path -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
+      $items.Add((New-ThemeItem (Split-Path $f.path -Leaf) "https://raw.githubusercontent.com/$owner/$repo/$branch/$p" $owner))
+    }
+  }
+
+  if ($u -match '^https?://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/(.+)$') {
+    $u = "https://raw.githubusercontent.com/$($Matches[1])/$($Matches[2])/$($Matches[3])"
+  }
+
+  if ($u -match "$($ThemePattern.TrimEnd('$'))(\?.*)?$") {
+    $kind = 'Einzelnes Theme'; $title = [Uri]::UnescapeDataString(($u -split '[/?]' | Where-Object { $_ -match $ThemePattern } | Select-Object -Last 1))
+    $author = if ($u -match 'githubusercontent\.com/([^/]+)/') { $Matches[1] } else { ([Uri]$u).Host }
+    $items.Add((New-ThemeItem $title $u $author))
+  }
+  elseif ($u -match '^https?://gist\.github\.com/([^/]+)/([0-9a-f]{8,})') {
+    $kind = 'Gist'; $g = & $api "gists/$($Matches[2])"; $title = "$($g.owner.login) (Gist)"; & $addGist $g
+  }
+  elseif ($u -match '^https?://gist\.github\.com/([^/]+)$') {
+    $kind = 'Gist-Sammlung'; $title = "$($Matches[1]) (Gists)"
+    foreach ($g in @(& $api "users/$($Matches[1])/gists?per_page=100")) { & $addGist $g }
+  }
+  elseif ($u -match '^https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/tree/([^/]+)(?:/(.+))?)?$') {
+    $o = $Matches[1]; $r = $Matches[2]; $b = $Matches[3]; $s = $Matches[4]
+    $kind = if ($s) { 'Repo-Ordner' } else { 'GitHub-Repo' }
+    $title = "$r ($o)"; & $addRepo $o $r $b $s
+  }
+  elseif ($u -match '^https?://github\.com/([^/]+)/([^/]+)/discussions(?:/categories/([^/?]+))?') {
+    $o = $Matches[1]; $r = $Matches[2]; $slug = if ($Matches[3]) { $Matches[3] } else { 'themes' }
+    $kind = 'Diskussionen'; $title = "Diskussionen ($r)"; $gists = @{}; $repos = @{}
+    foreach ($post in @(Get-DiscussionPosts $o $r $slug)) {
+      $body = [string]$post.Body; $before = $items.Count + $gists.Count
+      # 1. Links auf Dateien (das Hauptrepo selbst ist eine eigene Quelle)
+      foreach ($m in [regex]::Matches($body, 'https?://[^\s"''<>()\[\]]+?\.omp\.(?:json|ya?ml|toml)')) {
+        $l = $m.Value -replace '^https://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/', 'https://raw.githubusercontent.com/$1/$2/' -replace '/refs/heads/', '/'
+        if ($l -match "githubusercontent\.com/$o/$r/" -or $l -notmatch 'githubusercontent\.com|gitlab|codeberg') { continue }
+        $items.Add((New-ThemeItem ([Uri]::UnescapeDataString(($l -split '/')[-1])) $l $post.Author))
+      }
+      # 2. Gists
+      foreach ($m in [regex]::Matches($body, 'gist\.github\.com/[\w-]+/([0-9a-f]{20,})')) { $gists[$m.Groups[1].Value] = 1 }
+      # 3. Direkt in den Beitrag eingefuegter Theme-Code
+      $blocks = @([regex]::Matches($body, '(?s)```[ \t]*\w*[ \t]*\r?\n(.*?)```') | ForEach-Object { $_.Groups[1].Value })
+      if (-not $blocks.Count -and $body -match '(?s)(\{.*"blocks"\s*:.*\})') { $blocks = @($Matches[1]) }
+      $k = 0
+      foreach ($c in $blocks) {
+        $ext = if ($c -match '"blocks"\s*:' -and $c -match '"segments"\s*:') { 'json' } elseif ($c -match '(?m)^blocks:' -and $c -match 'segments:') { 'yaml' } elseif ($c -match '(?m)^\s*\[\[blocks\]\]') { 'toml' } else { continue }
+        if ($ext -eq 'json') { try { $null = $c | ConvertFrom-Json -ErrorAction Stop } catch { continue } }
+        $k++; $nm = ($post.Title -replace '(?i)\b(my|a|the|new|theme|custom)\b', '' -replace '[^\w .-]', ' ' -replace '\s+', ' ').Trim(' ', '-', '.')
+        if (-not $nm) { $nm = "$($post.Author)-theme" }; if ($nm.Length -gt 32) { $nm = $nm.Substring(0, 32).Trim() }; if ($k -gt 1) { $nm += " $k" }
+        $it = New-ThemeItem $nm "$($post.Url)#theme-$k.omp.$ext" $post.Author
+        [IO.File]::WriteAllText([IO.Path]::Combine($ThemeDir, "$($it.Id).omp.$ext"), $c); $items.Add($it)
+      }
+      # 4. Nur wenn sonst nichts da ist: verlinktes Repo durchsuchen
+      if ($items.Count + $gists.Count -eq $before) {
+        foreach ($m in [regex]::Matches($body, 'https://github\.com/([\w-]+)/([\w.-]+)')) { if ($m.Groups[1].Value -notin 'user-attachments', $o -and $m.Groups[2].Value -ne $r) { $repos["$($m.Groups[1].Value)/$($m.Groups[2].Value -replace '\.git$')"] = 1 } }
+      }
+    }
+    # Gists und Repos parallel abfragen; Repos mit sehr vielen Themes sind Kopien des Hauptrepos
+    $libFile = [IO.Path]::Combine($PSScriptRoot, 'ThemeLib.ps1')
+    $links = @($gists.Keys | ForEach-Object { "https://gist.github.com/x/$_" }) + @($repos.Keys | Select-Object -First 25 | ForEach-Object { "https://github.com/$_" })
+    foreach ($x in @($links | ForEach-Object -ThrottleLimit 8 -Parallel { . $using:libFile; try { $f = Find-Themes $_; if ($f.Items.Count -le 15) { $f.Items } } catch {} })) { $items.Add($x) }
+  }
+  elseif ($u -match '^https?://github\.com/([^/]+)$') {
+    $o = $Matches[1]; $kind = 'GitHub-Profil'; $title = $o
+    $repos = @(& $api "users/$o/repos?per_page=100&sort=pushed" | Where-Object { "$($_.name) $($_.description)" -match 'posh|dotfile|theme|prompt|terminal|shell' } | Select-Object -First 12)
+    foreach ($r in $repos) { try { & $addRepo $o $r.name $r.default_branch $null } catch {} }
+    foreach ($g in @(& $api "users/$o/gists?per_page=100")) { & $addGist $g }
+  }
+  else {
+    $kind = 'Webseite'; $title = ([Uri]$u).Host
+    $html = (Invoke-WebRequest $u -TimeoutSec 30).Content
+    foreach ($m in [regex]::Matches($html, '(?:href|src)\s*=\s*["'']([^"''<>\s]+\.omp\.(?:json|ya?ml|toml))')) {
+      $abs = [Uri]::new([Uri]$u, $m.Groups[1].Value).AbsoluteUri -replace '^https://github\.com/([^/]+)/([^/]+)/(?:blob|raw)/', 'https://raw.githubusercontent.com/$1/$2/'
+      $items.Add((New-ThemeItem ([Uri]::UnescapeDataString(($abs -split '/')[-1])) $abs ([Uri]$abs).Host))
+    }
+  }
+  $seen = @{}
+  $unique = @($items | Where-Object { if ($seen[$_.Id]) { $false } else { $seen[$_.Id] = $true; $true } } | Sort-Object Name)
+  [pscustomobject]@{ Id = (Get-TextHash $u); Title = $title; Kind = $kind; Url = $u; Items = $unique }
+}
+
+function Get-ThemeFile($Theme, [switch]$Refresh) {
+  $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
+  $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
+  if ($Refresh -or -not [IO.File]::Exists($file)) {
+    $r = Invoke-WebRequest $Theme.Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
+    $txt = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
+    if ($txt.TrimStart().StartsWith('<')) { throw 'Kein Theme, sondern eine Webseite.' }
+    [IO.File]::WriteAllText($file, $txt)
+  }
+  $file
+}
+
+# Laedt ein Theme, liest Eckdaten und rendert die Vorschau (SVG, im Cache).
+function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
+  $res = @{ Id = $Theme.Id; Ok = $false; Error = ''; File = ''; Svg = ''; Segments = @(); Lines = 1; Style = ''; HasCommand = $false }
+  try {
+    $res.File = Get-ThemeFile $Theme
+    $txt = [IO.File]::ReadAllText($res.File)
+    $types = @([regex]::Matches($txt, '(?m)["'']?\btype["'']?\s*[:=]\s*["'']?([a-z_]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin 'prompt', 'rprompt', 'text' } | Select-Object -Unique)
+    $res.Segments = $types
+    $res.Lines = 1 + [regex]::Matches($txt, '["'']?newline["'']?\s*[:=]\s*true').Count
+    $res.Style = if ($txt -match '["'']?style["'']?\s*[:=]\s*["'']?(powerline|diamond)') { 'Powerline' } else { 'Minimal' }
+    # Themes koennen Befehle enthalten (Segment "command") oder andere Configs nachladen ("extends").
+    $res.HasCommand = ('command' -in $types) -or ($txt -match '(?m)^\s*["'']?extends["'']?\s*[:=]')
+    if ($res.HasCommand -and -not $AllowCommands) { $res.Error = 'Enthält Befehle – Vorschau erst nach Klick'; return $res }
+    $svg = [IO.Path]::Combine($PreviewDir, "$($Theme.Id).svg")
+    if (-not [IO.File]::Exists($svg)) {
+      $psi = [Diagnostics.ProcessStartInfo]::new('oh-my-posh.exe')
+      foreach ($a in 'config', 'export', 'image', '--config', $res.File, '--output', $svg, '--terminal-width', '92') { $psi.ArgumentList.Add($a) }
+      $psi.Environment['HOME'] = $psi.Environment['USERPROFILE'] = [IO.Path]::GetDirectoryName($DemoDir); $psi.WorkingDirectory = $DemoDir; $psi.CreateNoWindow = $true; $psi.UseShellExecute = $false
+      $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true
+      $p = [Diagnostics.Process]::Start($psi)
+      $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+      if (-not $p.WaitForExit(20000)) { $p.Kill(); throw 'Rendern dauerte zu lange.' }
+      if (-not [IO.File]::Exists($svg)) { throw ("Rendern fehlgeschlagen. " + $e.Result + $o.Result).Trim() }
+    }
+    $res.Svg = $svg; $res.Ok = $true
+  } catch { $res.Error = $_.Exception.Message }
+  $res
+}
+
+# Wandelt das SVG von oh-my-posh in ein eingefrorenes WPF-Bild (Vektor, scharf in jeder Groesse).
+# Der Fensterrahmen des Exports wird weggelassen, den zeichnet die Oberflaeche selbst.
+# Ersetzt Benutzer- und Rechnername durch Balken, fuer Bilder zum Veroeffentlichen ($env:POSHNEXT_MASK = 1)
+function Hide-Personal([string]$Text) { [regex]::Replace($Text, ([regex]::Escape($env:USERNAME) + '|' + [regex]::Escape($env:COMPUTERNAME)), { param($m) [string]::new([char]0x2588, $m.Length) }, 'IgnoreCase') }
+
+function ConvertFrom-PromptSvg([string]$Path, [string]$FontName = 'FiraCode Nerd Font Mono') {
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $x = [Xml.XmlDocument]::new(); $x.PreserveWhitespace = $true; $x.LoadXml([IO.File]::ReadAllText($Path))
+  $num = { param($v, $d = 0) if ($v) { [double]::Parse(($v -replace 'px$', ''), $inv) } else { [double]$d } }
+  $brushes = @{}
+  $grads = @{}
+  foreach ($g in $x.GetElementsByTagName('linearGradient')) {
+    $b = [Windows.Media.LinearGradientBrush]::new(); $b.StartPoint = '0,0.5'; $b.EndPoint = '1,0.5'
+    foreach ($s in $g.GetElementsByTagName('stop')) {
+      $o = $s.GetAttribute('offset'); $off = if ($o.EndsWith('%')) { (& $num $o.TrimEnd('%')) / 100 } else { & $num $o }
+      $b.GradientStops.Add([Windows.Media.GradientStop]::new([Windows.Media.ColorConverter]::ConvertFromString($s.GetAttribute('stop-color')), $off))
+    }
+    $b.Freeze(); $grads[$g.GetAttribute('id')] = $b
+  }
+  $brush = {
+    param($c)
+    if (-not $c -or $c -eq 'none') { return $null }
+    if ($c -match '^url\(#(.+)\)$') { return $grads[$Matches[1]] }
+    if (-not $brushes[$c]) { $n = [Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString($c)); $n.Freeze(); $brushes[$c] = $n }
+    $brushes[$c]
+  }
+  $fam = [Windows.Media.FontFamily]::new("$FontName, FiraCode Nerd Font, Segoe UI Emoji, Segoe UI Symbol")
+  $colors = [ordered]@{}; $bg = '#151515'; $right = 0.0; $bottom = 0.0; $top = [double]::MaxValue
+  $dg = [Windows.Media.DrawingGroup]::new(); $dc = $dg.Open()
+  foreach ($n in $x.DocumentElement.ChildNodes) {
+    if ($n.NodeType -ne 'Element') { continue }
+    $cls = $n.GetAttribute('class')
+    if ($cls -like 'omp-window*') { if ($cls -eq 'omp-window-content') { $bg = $n.GetAttribute('fill') }; continue }
+    $fill = $n.GetAttribute('fill')
+    if ($n.LocalName -eq 'rect') {
+      $r = [Windows.Rect]::new((& $num $n.GetAttribute('x')), (& $num $n.GetAttribute('y')), (& $num $n.GetAttribute('width')), (& $num $n.GetAttribute('height')))
+      $dc.DrawRectangle((& $brush $fill), $null, $r)
+      if ($fill -match '^#' -and $r.Width -gt 12) { $colors[$fill] = 1 }
+      $right = [Math]::Max($right, $r.Right); $bottom = [Math]::Max($bottom, $r.Bottom); $top = [Math]::Min($top, $r.Top)
+    }
+    elseif ($n.LocalName -eq 'text') {
+      $t = $n.InnerText; if ($env:POSHNEXT_MASK) { $t = Hide-Personal $t }; if (-not $t -or $t -match '^\s*ohmyposh\.dev\s*$') { continue }
+      $size = & $num $n.GetAttribute('font-size') 16
+      $st = if ($n.GetAttribute('font-style') -eq 'italic') { 'Italic' } else { 'Normal' }
+      $wt = if ($n.GetAttribute('font-weight') -match 'bold|[6-9]00') { 'Bold' } else { 'Normal' }
+      $face = [Windows.Media.Typeface]::new($fam, $st, $wt, 'Normal')
+      $br = & $brush $fill; if (-not $br) { $br = [Windows.Media.Brushes]::White }
+      $ft = [Windows.Media.FormattedText]::new($t, $inv, 'LeftToRight', $face, $size, $br, $null, 'Display', 1.0)
+      if ($n.GetAttribute('text-decoration') -match 'underline') { $ft.SetTextDecorations([Windows.TextDecorations]::Underline) }
+      $tx = & $num $n.GetAttribute('x'); $ty = & $num $n.GetAttribute('y'); $len = & $num $n.GetAttribute('textLength')
+      $w = $ft.WidthIncludingTrailingWhitespace
+      $sx = if ($len -gt 0 -and $w -gt 0) { $len / $w } else { 1.0 }
+      $dc.PushTransform([Windows.Media.MatrixTransform]::new($sx, 0, 0, 1, $tx, $ty - $ft.Baseline))
+      $dc.DrawText($ft, [Windows.Point]::new(0, 0)); $dc.Pop()
+      if ($t.Trim()) {
+        if ($fill -match '^#') { $colors[$fill] = 1 }
+        $right = [Math]::Max($right, $tx + [Math]::Max($len, $w)); $bottom = [Math]::Max($bottom, $ty + 5); $top = [Math]::Min($top, $ty - 14)
+      }
+    }
+    elseif ($n.LocalName -eq 'path') { $dc.DrawGeometry((& $brush $fill), $null, [Windows.Media.Geometry]::Parse($n.GetAttribute('d'))) }
+    elseif ($n.LocalName -eq 'line') {
+      $pen = [Windows.Media.Pen]::new((& $brush $n.GetAttribute('stroke')), (& $num $n.GetAttribute('stroke-width') 1))
+      $dc.DrawLine($pen, [Windows.Point]::new((& $num $n.GetAttribute('x1')), (& $num $n.GetAttribute('y1'))), [Windows.Point]::new((& $num $n.GetAttribute('x2')), (& $num $n.GetAttribute('y2'))))
+    }
+  }
+  $dc.Close()
+  if ($top -gt 1e6) { $top = 0; $right = 100; $bottom = 40 }
+  # Transparente Flaeche als Rahmen: legt die Bildgroesse fest
+  $wrap = [Windows.Media.DrawingGroup]::new(); $dc = $wrap.Open()
+  $total = & $num $x.DocumentElement.GetAttribute('width')
+  $dc.DrawRectangle([Windows.Media.Brushes]::Transparent, $null, [Windows.Rect]::new(16, $top - 2, [Math]::Max($total - 32, $right - 16), $bottom - $top + 4))
+  $dc.DrawDrawing($dg); $dc.Close()
+  $img = [Windows.Media.DrawingImage]::new($wrap); $img.Freeze()
+  @{ Image = $img; Background = $bg; Colors = @($colors.Keys | Select-Object -First 7); Width = $img.Width; Height = $img.Height }
+}

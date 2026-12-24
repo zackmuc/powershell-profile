@@ -1,0 +1,3 @@
+# Unverdeckte Bilder bleiben lokal
+screenshots/*
+!screenshots/github/

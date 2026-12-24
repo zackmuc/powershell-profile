@@ -1,0 +1,47 @@
+﻿# UpdateCheck.ps1 - sucht nach Updates und merkt sich das Ergebnis in updates.txt.
+# Laeuft unsichtbar im Hintergrund (hoechstens einmal am Tag). Installiert nichts.
+# Zeilen: Name <Tab> Id <Tab> installiert <Tab> neu <Tab> Befehl
+param([string]$Data = "$HOME\.posh-next")
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' } catch {}
+$file = "$Data\updates.txt"
+$old = @(if ([IO.File]::Exists($file)) { [IO.File]::ReadAllLines($file) })
+$rows = [Collections.Generic.List[string]]::new(); $ok = 0
+
+# PowerShell (Store) und oh-my-posh: neueste Version direkt beim Hersteller
+$own = @(
+  @{ Name = 'PowerShell'; Id = 'Microsoft.PowerShell'; Repo = 'PowerShell/PowerShell'; Cmd = 'winget upgrade --exact --id 9MZ1SNWT0N5D --source msstore' }
+  @{ Name = 'oh-my-posh'; Id = 'JanDeDobbeleer.OhMyPosh'; Repo = 'JanDeDobbeleer/oh-my-posh'; Cmd = 'winget upgrade --exact --id JanDeDobbeleer.OhMyPosh' }
+)
+foreach ($o in $own) {
+  try {
+    $v = (Invoke-RestMethod "https://api.github.com/repos/$($o.Repo)/releases/latest" -TimeoutSec 20).tag_name -replace '^v', ''
+    if ($v -notmatch '^\d+(\.\d+)+$') { throw "unerwartete Version $v" }
+    $rows.Add("$($o.Name)`t$($o.Id)`t`t$v`t$($o.Cmd)"); $ok++
+  } catch { $old | Where-Object { $_.Split("`t")[1] -eq $o.Id } | ForEach-Object { $rows.Add($_) } }
+}
+
+# Terminal Canary fehlt in winget: Version steht im Installer von Microsoft
+$canary = 'Microsoft.WindowsTerminal.Canary'
+try {
+  $r = Invoke-WebRequest 'https://aka.ms/terminal-canary-installer' -TimeoutSec 20
+  $x = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
+  if ($x -notmatch 'WindowsTerminalCanary_(\d+(\.\d+){3})_') { throw 'keine Version gefunden' }
+  $rows.Add("Terminal Canary`t$canary`t`t$($Matches[1])`tAlle Canary-Fenster schließen, neu öffnen. Lädt still, gilt ab dem Start danach."); $ok++
+} catch { $old | Where-Object { $_.Split("`t")[1] -eq $canary } | ForEach-Object { $rows.Add($_) } }
+
+# Alles andere: winget
+$skip = @($own.Id) + $canary
+$out = @(try { winget upgrade --disable-interactivity 2>$null } catch { $global:LASTEXITCODE = 1 }); $code = $LASTEXITCODE
+$found = foreach ($l in $out) {
+  if ("$l" -match '^(?<n>.+?)\s+(?<id>[^\s.]+(\.[^\s.]+)+)\s+(?<a>(< )?\d\S*)\s+(?<b>\d\S*)\s+(winget|msstore)\s*$' -and $Matches.id -notin $skip) {
+    "$($Matches.n)`t$($Matches.id)`t$($Matches.a)`t$($Matches.b)`twinget upgrade --exact --id $($Matches.id)"
+  }
+}
+if ($found -or $code -in 0, -1978335189) { $ok++; $rows.Add("winget`twinget-ok`t`t`t") } # letzter Code: keine Updates vorhanden
+else { $found = $old | Where-Object { $_.Split("`t")[1] -notin ($skip + 'winget-ok') } }
+foreach ($f in $found) { $rows.Add($f) }
+
+# Nur bei mindestens einer Antwort speichern, sonst bleibt der alte Stand
+if ($ok) { [IO.File]::WriteAllLines("$file.neu", $rows); [IO.File]::Move("$file.neu", $file, $true) }
