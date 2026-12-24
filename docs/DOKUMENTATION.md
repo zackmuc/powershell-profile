@@ -1,5 +1,7 @@
 # 📘 Dokumentation – PowerShell-Profil & Oh-My-Posh Theme Manager
 
+> **Diese Doku und ihre Bilder beschreiben das bisherige Profil.** Die neue Version steht in [posh-next/README.md](../posh-next/README.md).
+
 > Diese Seite beschreibt Aufbau, Konfiguration und Funktionen von `Microsoft.PowerShell_profile.ps1`.
 > Kurzüberblick und Installation: siehe [README](../README.md). *English summary at the end.*
 

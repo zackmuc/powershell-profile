@@ -9,14 +9,18 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-blue">
 </p>
 
-## 📸 Screenshots
-**Theme-Manager (`mythemes`)** – Built-in- und Custom-Themes, gerenderte Vorschau des ausgewählten Themes:
+## 🆕 Neue Version: posh-next (Prototyp)
+Neuer Theme-Manager, schneller Start und ein Dashboard mit Update-Hinweis. **Anleitung und alle Bilder: [posh-next/README.md](posh-next/README.md)**
 
-![Theme-Manager](Images/theme-manager.png)
+**Start einer neuen Sitzung** mit Dashboard:
 
-**Startkarte beim Öffnen der Konsole** – aktives Theme, Pfade, Versionen und Cache-Status:
+![Start mit Dashboard](posh-next/screenshots/github/foto-2-fertig.png)
 
-![Startkarte](Images/startup-card-color.png)
+**Theme-Manager (`mythemes`)** mit Suche, Favoriten und großer Vorschau:
+
+![Neuer Theme-Manager](posh-next/screenshots/github/1-uebersicht.png)
+
+> Ab hier beschreibt die Seite das **bisherige Profil** (`Microsoft.PowerShell_profile.ps1`), das weiterhin unverändert enthalten ist.
 
 ## ✨ Features
 - **WPF-Theme-Manager** (`mythemes`) mit Toolbar: *Laden, Repair, Add, Remove, Preview, Render, Apply, Close*.
@@ -96,8 +100,8 @@ gh release create v2.0 --title "Version 2.0" --notes "WPF-Theme-Manager, Vorscha
 > Personal PowerShell 7 profile with **oh-my-posh** and a graphical **theme manager (WPF)**: browse themes, see rendered image previews, try them out and apply them with one click. Plus a console **startup card**, a **preview cache** and automatic **GitHub/Gist → RAW** URL correction.
 
 ## 📸 Screenshots
-![Theme manager](Images/theme-manager.png)
-![Startup card](Images/startup-card-color.png)
+![New theme manager](posh-next/screenshots/github/1-uebersicht.png)
+![New startup dashboard](posh-next/screenshots/github/foto-2-fertig.png)
 
 ## ✨ Features
 - **WPF theme manager** (`mythemes`) with toolbar: *Reload, Repair, Add, Remove, Preview, Render, Apply, Close*.

@@ -70,9 +70,9 @@ New-Page '5-hell' @(
   @{ I = "$src\5-hell.png"; C = 426, 590, 1110, 760 })
 $start = @(
   @{ T = '6. Begrüßung beim Start' }
-  @{ D = 'Statt interner Pfade zeigt der Start künftig nützliche Angaben. Drei Varianten zur Wahl.' })
+  @{ D = 'Der Start zeigt nützliche Angaben statt interner Pfade. Drei Varianten zur Wahl.' })
 if ($OldCard) { $start += @{ L = 'Heute' }, @{ I = $OldCard; C = 0, 36, 1330, 470 } }
-$start += @{ L = 'A: Dashboard (mein Favorit)' }, @{ D = 'Logo in Rot, Balken für Laufwerk C und Arbeitsspeicher.' }, @{ I = "$src\start-dashboard.png"; C = 0, 0, 1330, 396 },
+$start += @{ L = 'A: Dashboard (Standard)' }, @{ D = 'Logo in Rot, Balken für Laufwerk C und Arbeitsspeicher.' }, @{ I = "$src\start-dashboard.png"; C = 0, 0, 1330, 396 },
   @{ L = 'B: Karte' }, @{ D = 'Dezenter Rahmen, gleiche Angaben, etwas flacher.' }, @{ I = "$src\start-karte.png"; C = 0, 0, 1420, 358 },
   @{ L = 'C: Zeile' }, @{ D = 'So knapp wie möglich.' }, @{ I = "$src\start-zeile.png"; C = 0, 0, 1850, 132 }
 New-Page '6-startkarte' $start
