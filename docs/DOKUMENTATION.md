@@ -13,6 +13,7 @@
 7. [URL-Behandlung](#7-url-behandlung)
 8. [Funktionsreferenz](#8-funktionsreferenz)
 9. [Troubleshooting](#9-troubleshooting)
+10. [Start-Cache](#10-start-cache)
 
 ---
 
@@ -21,8 +22,9 @@ Beim Laden des Profils läuft in dieser Reihenfolge:
 
 1. **Speicherort bestimmen** (`Get-RootDir`) und Ordner `.previews` anlegen.
 2. **Auto-Repair**: Alle gefundenen Theme-Stores werden geprüft; Nicht-RAW-URLs werden in RAW-URLs umgeschrieben. Meldung nur, wenn etwas korrigiert wurde.
-3. **Auto-Apply**: Das zuletzt angewendete Theme aus `~\.posh_last_theme.txt` wird mit `oh-my-posh init pwsh` geladen.
+3. **Auto-Apply**: Das zuletzt angewendete Theme aus `~\.posh_last_theme.txt` wird geladen. Das Init-Skript kommt dabei möglichst aus dem [Start-Cache](#10-start-cache), sonst von `oh-my-posh init pwsh`.
 4. **Startkarte** wird ausgegeben (siehe [Abschnitt 3](#3-startkarte)). Ist die Vorschau des aktiven Themes veraltet oder fehlt, wird sie dabei neu gerendert.
+5. **StrictMode aus**: Während des Ladens gilt `Set-StrictMode -Version Latest`, am Ende schaltet das Profil ihn mit `Set-StrictMode -Off` ab. Die interaktive Sitzung läuft also ohne StrictMode.
 
 ## 2. Theme-Manager (`mythemes`)
 ![Theme-Manager](../Images/theme-manager.png)
@@ -82,6 +84,7 @@ Die Einstellungen stehen als Variablen am Anfang bzw. vor der Startkarte im Prof
 | `<Root>\.previews\<Name>.png` | gerenderte Vorschau |
 | `<Root>\.previews\<Name>.png.meta.json` | Cache-Metadaten (Hash, Zeitstempel, Quelle) |
 | `%USERPROFILE%\.posh_last_theme.txt` | URL/Pfad des zuletzt angewendeten Themes |
+| `%USERPROFILE%\.posh_init_cache.json` | Start-Cache: Theme, oh-my-posh-Version, Pfad des Init-Skripts, Erstellungszeit |
 | `%TEMP%\omp_*.json` | temporäre, bereinigte Theme-Kopie (wird nach dem Rendern gelöscht) |
 
 ## 6. Vorschau-Cache
@@ -120,7 +123,7 @@ Die Einstellungen stehen als Variablen am Anfang bzw. vor der Startkarte im Prof
 | `Repair-StoreUrls <Pfad>` | URLs eines Stores in RAW-URLs umschreiben |
 | `Clear-OMPInitCaches` | `init.*.ps1`-Caches von oh-my-posh löschen |
 
-**Intern (Hilfsfunktionen)**: `Get-RootDir`, `Sanitize-Json`, `Normalize-ThemeUrl`, `Resolve-ThemeUrlToRaw`, `Invoke-DownloadText`, `Get-ThemeContent`, `Load-CustomThemes`, `Save-CustomThemes`, `Get-OhMyPoshPath`, Vorschau-Metadaten (`Get-PreviewMetaPath`, `Load-PreviewMeta`, `Save-PreviewMeta`, `Get-StringSha256`), Windows-Design (`Get-WindowsAppTheme`, `Get-WindowsAccentColor`, `Set-BrushResource`, `Apply-ThemeToThemeManagerWindow`, `Enable-Win11Backdrop`) und Startkarte (`Show-OMPStartupCard`, `Show-BoxRow`, `Get-ThemePreviewStatus`, `Refresh-ThemePreviewIfStale`, `Get-PreviewCacheStats`, `Format-Bytes`, `Wrap-Text`).
+**Intern (Hilfsfunktionen)**: `Get-RootDir`, `Sanitize-Json`, `Normalize-ThemeUrl`, `Resolve-ThemeUrlToRaw`, `Invoke-DownloadText`, `Get-ThemeContent`, `Load-CustomThemes`, `Save-CustomThemes`, `Get-OhMyPoshPath`, Start-Cache (`Get-OMPInitScript`, `Get-OMPPackageVersion`), Vorschau-Metadaten (`Get-PreviewMetaPath`, `Load-PreviewMeta`, `Save-PreviewMeta`, `Get-StringSha256`), Windows-Design (`Get-WindowsAppTheme`, `Get-WindowsAccentColor`, `Set-BrushResource`, `Apply-ThemeToThemeManagerWindow`, `Enable-Win11Backdrop`) und Startkarte (`Show-OMPStartupCard`, `Show-BoxRow`, `Get-ThemePreviewStatus`, `Refresh-ThemePreviewIfStale`, `Get-PreviewCacheStats`, `Format-Bytes`, `Wrap-Text`).
 
 ## 9. Troubleshooting
 - **„Download ergab HTML/Seite“** – die URL zeigt auf eine Webseite statt auf die JSON-Datei. RAW-Link verwenden oder **Repair** ausführen.
@@ -130,8 +133,19 @@ Die Einstellungen stehen als Variablen am Anfang bzw. vor der Startkarte im Prof
 - **Kein Acrylic-Hintergrund** – erst ab Windows 11 verfügbar; unter Windows 10 erscheint ein normales Fenster.
 - **Fehler „Unable to cast … to System.Windows.Media.Brush“** – bei eigenen Anpassungen Farben/Brushes aus `System.Windows.Media` verwenden, nicht aus `Windows.Media`.
 - **Profil wird nicht geladen** – PowerShell 7 (`pwsh`) verwenden, nicht Windows PowerShell 5.1, und nicht mit `-NoProfile` starten. Pfad prüfen mit `$PROFILE`.
+- **Theme oder Prompt beim Start veraltet** – `%USERPROFILE%\.posh_init_cache.json` löschen und eine neue Konsole öffnen.
+- **Block „intelligent-terminal shell-integration“ am Ende des Profils** – den fügt das Intelligent Terminal selbst ein. Er gehört nicht zu diesem Repo. Sein Skript verträgt keinen StrictMode, deshalb steht `Set-StrictMode -Off` am Profilende.
+
+## 10. Start-Cache
+Damit `oh-my-posh init` nicht bei jedem Start läuft, merkt sich `Get-OMPInitScript` den Pfad des erzeugten `init.*.ps1` in `%USERPROFILE%\.posh_init_cache.json`. Neu aufgerufen wird `oh-my-posh init`, wenn
+
+- sich das Theme oder die oh-my-posh-Version geändert hat,
+- das Init-Skript fehlt (z. B. nach `Clear-OMPInitCaches` oder **Apply**) oder
+- der Eintrag 7 Tage oder älter ist.
+
+Die Version liest `Get-OMPPackageVersion` aus dem Namen des MSIX-Paketordners (`C:\Program Files\WindowsApps\ohmyposh.cli_*`), ohne oh-my-posh zu starten. Bei anderen Installationsarten fragt die Startkarte die Version wie bisher mit `oh-my-posh version` ab. Der Start-Cache erkennt dort einen Versionswechsel nicht von selbst, spätestens nach 7 Tagen wird er aber erneuert.
 
 ---
 
 ## English summary
-The profile stores custom themes in `<Root>\.omp_custom_themes.json` (default root `C:\_posh`), renders previews into `<Root>\.previews` with a hash/TTL-based cache (`$script:PreviewMaxAgeHours`, default 24 h), auto-repairs store URLs to RAW and re-applies the last theme on startup, then prints a startup card. `mythemes` opens the WPF theme manager (Reload, Repair, Add, Remove, Preview, Render, Apply, Close). GitHub `blob`/`tree`/`raw` and Gist URLs are converted to RAW automatically, and theme JSON is sanitized (comments, trailing commas) before use. See the tables above for configuration variables, files and the function reference.
+The profile stores custom themes in `<Root>\.omp_custom_themes.json` (default root `C:\_posh`), renders previews into `<Root>\.previews` with a hash/TTL-based cache (`$script:PreviewMaxAgeHours`, default 24 h), auto-repairs store URLs to RAW and re-applies the last theme on startup, then prints a startup card. The path of the generated oh-my-posh init script is cached in `%USERPROFILE%\.posh_init_cache.json`; `oh-my-posh init` only runs again when the theme or the (MSIX) oh-my-posh version changes, the script is missing, or the entry is 7 days old. StrictMode is turned off at the end of the profile. `mythemes` opens the WPF theme manager (Reload, Repair, Add, Remove, Preview, Render, Apply, Close). GitHub `blob`/`tree`/`raw` and Gist URLs are converted to RAW automatically, and theme JSON is sanitized (comments, trailing commas) before use. See the tables above for configuration variables, files and the function reference.

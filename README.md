@@ -28,6 +28,7 @@
 - **Automatische URL-Korrektur**: GitHub `blob`/`tree`/`raw`-Links und Gist-Seiten werden zu RAW-URLs.
 - **Toleranter JSON-Import**: Kommentare und überzählige Kommas in Theme-Dateien werden bereinigt.
 - **Auto-Repair** des Theme-Stores und **Auto-Apply** des zuletzt verwendeten Themes beim Start.
+- **Start-Cache**: `oh-my-posh init` läuft nur bei Bedarf statt bei jedem Start.
 - **Startkarte** in der Konsole (Theme, URL, Pfade, oh-my-posh-/PowerShell-Version, Cache- und Vorschau-Status).
 - **Windows-11-Optik**: Hell/Dunkel und Akzentfarbe von Windows, Acrylic-Hintergrund, Segoe-Fluent-Icons.
 
@@ -76,6 +77,7 @@ Remove-CustomTheme -Name 'mein-theme'
 | `C:\_posh\.omp_custom_themes.json` | Eigene Themes (`Name`, `Url`) |
 | `C:\_posh\.previews\*.png` (+ `.meta.json`) | Vorschau-Cache |
 | `%USERPROFILE%\.posh_last_theme.txt` | Zuletzt angewendetes Theme |
+| `%USERPROFILE%\.posh_init_cache.json` | Start-Cache für das oh-my-posh-Init-Skript |
 
 Ist `C:\_posh` nicht vorhanden, wird `%USERPROFILE%\_posh` bzw. `%LOCALAPPDATA%\oh-my-posh` verwendet.
 
@@ -107,6 +109,7 @@ gh release create v2.0 --title "Version 2.0" --notes "WPF-Theme-Manager, Vorscha
 - **Automatic URL correction**: GitHub `blob`/`tree`/`raw` links and Gist pages are converted to RAW URLs.
 - **Lenient JSON import**: comments and trailing commas in theme files are cleaned up.
 - **Auto-repair** of the theme store and **auto-apply** of the last used theme on startup.
+- **Startup cache**: `oh-my-posh init` runs only when needed instead of on every start.
 - **Startup card** in the console (theme, URL, paths, oh-my-posh/PowerShell version, cache and preview status).
 - **Windows 11 look**: follows Windows light/dark mode and accent color, acrylic backdrop, Segoe Fluent icons.
 
@@ -131,7 +134,7 @@ mythemes                                              # open the theme manager
 Add-CustomTheme -Name 'my-theme' -Url '<GitHub/Gist/RAW URL or local path>'
 Remove-CustomTheme -Name 'my-theme'
 ```
-Custom themes are stored in `C:\_posh\.omp_custom_themes.json`, previews in `C:\_posh\.previews`, the last applied theme in `%USERPROFILE%\.posh_last_theme.txt`.
+Custom themes are stored in `C:\_posh\.omp_custom_themes.json`, previews in `C:\_posh\.previews`, the last applied theme in `%USERPROFILE%\.posh_last_theme.txt`, the startup cache in `%USERPROFILE%\.posh_init_cache.json`.
 
 Full documentation (configuration, function reference, troubleshooting): **[docs/DOKUMENTATION.md](docs/DOKUMENTATION.md)**
 
