@@ -1180,14 +1180,55 @@ try {
   }
 } catch {}
 
+# OMP-Version aus dem MSIX-Paketordner (~25 ms statt ~400 ms für "oh-my-posh version").
+function Get-OMPPackageVersion {
+  try {
+    $dirs = [IO.Directory]::GetDirectories('C:\Program Files\WindowsApps', 'ohmyposh.cli_*')
+    $v = $dirs | ForEach-Object { if ((Split-Path $_ -Leaf) -match '^ohmyposh\.cli_(\d+(?:\.\d+)+)_') { [version]$Matches[1] } } |
+      Sort-Object -Descending | Select-Object -First 1
+    if ($v) { return ('{0}.{1}.{2}' -f $v.Major, $v.Minor, [Math]::Max(0, $v.Build)) }
+  } catch {}
+  return $null
+}
+
+# "oh-my-posh init" kostet ~2 s pro Start. Seine Ausgabe setzt nur POSH_SESSION_ID/POSH_CONFIG
+# und startet ein generiertes init.*.ps1, das alles aus diesen Variablen liest. Den Pfad
+# dieses Skripts cachen wir und rufen "init" nur neu auf, wenn sich Theme oder OMP-Version
+# ändern, das Skript fehlt (z. B. nach Clear-OMPInitCaches) oder der Cache älter als 7 Tage ist.
+$script:OMPInitCacheFile = Join-Path $HOME '.posh_init_cache.json'
+function Get-OMPInitScript {
+  param([Parameter(Mandatory)][string]$Theme, [string]$OmpVersion)
+  try {
+    if (Test-Path -LiteralPath $script:OMPInitCacheFile) {
+      $c = Get-Content -LiteralPath $script:OMPInitCacheFile -Raw | ConvertFrom-Json
+      if ($c.Theme -ceq $Theme -and [string]$c.OmpVersion -eq [string]$OmpVersion -and
+          $c.InitFile -and (Test-Path -LiteralPath $c.InitFile) -and
+          ([DateTime]::UtcNow - [DateTime]$c.CreatedUtc).TotalDays -lt 7) {
+        $q = { param($s) "'" + ($s -replace "'", "''") + "'" }
+        return ('$env:POSH_SESSION_ID = {0}; $env:POSH_CONFIG = {1}; & {2}' -f
+          (& $q ([guid]::NewGuid().ToString())), (& $q $Theme), (& $q $c.InitFile))
+      }
+    }
+  } catch {}
+  $init = (& (Get-OhMyPoshPath) init pwsh --config $Theme) -join "`n"
+  if ($init -match "&\s*'([^']+\.ps1)'\s*$") {
+    try {
+      [ordered]@{ Theme = $Theme; OmpVersion = $OmpVersion; InitFile = $Matches[1]; CreatedUtc = [DateTime]::UtcNow.ToString('o') } |
+        ConvertTo-Json | Set-Content -LiteralPath $script:OMPInitCacheFile -Encoding utf8
+    } catch {}
+  }
+  return $init
+}
+
+$script:OMPPackageVersion = Get-OMPPackageVersion
+
 try {
   $lastThemeFile = Join-Path $HOME '.posh_last_theme.txt'
   if (Test-Path $lastThemeFile) {
     $lastTheme = (Get-Content $lastThemeFile -Raw).Trim()
     if ($lastTheme) {
       # Do not clear generated init files before Oh My Posh starts.
-      $omp = Get-OhMyPoshPath
-      $init = & $omp init pwsh --config $lastTheme
+      $init = Get-OMPInitScript -Theme $lastTheme -OmpVersion $script:OMPPackageVersion
       # Eigener Scope ohne StrictMode (siehe Apply-Theme), z. B. bei erneutem ". $PROFILE"
       if ($init) { & { Set-StrictMode -Off; Invoke-Expression $init } }
       $env:POSH_THEME = $lastTheme
@@ -1529,7 +1570,10 @@ function Show-OMPStartupCard {
   $binPath   = $(if($OhMyPoshPath){ $OhMyPoshPath } else { 'not found' })
   $script:OhMyPoshVersion = "unknown"
 	try {
-		if ($OhMyPoshPath -and (Test-Path $OhMyPoshPath)) {
+		if ($script:OMPPackageVersion) {
+			$script:OhMyPoshVersion = $script:OMPPackageVersion
+		}
+		elseif ($OhMyPoshPath -and (Test-Path $OhMyPoshPath)) {
 			$script:OhMyPoshVersion = (& $OhMyPoshPath version | Select-Object -First 1).Trim()
 		}
 	} 
@@ -1569,3 +1613,10 @@ try {
   if (Test-Path $lastThemeFile) { $lastTheme = (Get-Content $lastThemeFile -Raw).Trim() }
   Show-OMPStartupCard -LastThemeUrl $lastTheme -RootDir $script:RootDir -StorePath $script:CustomThemesFile -PreviewDir $script:PreviewDir -OhMyPoshPath $ompv
 } catch {}
+# Shell-Integration (Intelligent Terminal) liest beim Laden $Global:__ShellInteg_Installed,
+# bevor es gesetzt ist -> unter StrictMode bricht das ab. Das Intelligent Terminal hängt
+# seinen Block bei jedem Start neu ans Dateiende, Zeilen DANACH wandern also nach oben.
+# Das Skript ist auch sonst nicht StrictMode-fest ($Error[0] bei leerer Liste usw.).
+# Wieder einschalten geht nicht (Block steht immer am Ende) -> StrictMode gilt nur
+# für den Profil-Code oberhalb, die interaktive Sitzung läuft ohne.
+Set-StrictMode -Off
