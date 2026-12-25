@@ -4,7 +4,8 @@
 function global:Get-PoshCardData {
   $d = @{ Theme = $PoshNext.Name; Colors = @(); Omp = ''; Themes = 0 }
   $dir = "$($PoshNext.Data)\themes"
-  if ([IO.Directory]::Exists($dir)) { $d.Themes = [IO.Directory]::GetFiles($dir).Length }
+  # Themes der Sammlung zaehlen, nicht die Dateien im Zwischenspeicher (dort liegen auch entfernte und nur gefundene)
+  $lib = "$($PoshNext.Data)\library.json"; if ([IO.File]::Exists($lib)) { $d.Themes = [regex]::Count([IO.File]::ReadAllText($lib), '"Fav":') }
   # Farben des aktiven Themes: aus der lokalen Kopie, nie aus dem Netz
   $f = $PoshNext.File
   if ($f -match '^https?:') { $f = "$dir\" + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($f)), 0, 8).ToLowerInvariant() + '.omp.json' }

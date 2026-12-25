@@ -2,7 +2,8 @@
 # PROTOTYP: schreibt ausschliesslich nach ~\.posh-next. Das echte Profil, C:\_posh und die
 # .posh_*-Dateien im Benutzerordner werden nur gelesen bzw. gar nicht angefasst.
 
-$DataDir    = [IO.Path]::Combine($HOME, '.posh-next')   # immer lokal, auch wenn das Skript auf einem Netzlaufwerk liegt
+# Immer lokal, auch wenn das Skript auf einem Netzlaufwerk liegt. Tests setzen POSHNEXT_DATA auf einen eigenen Ordner.
+$DataDir    = if ($env:POSHNEXT_DATA) { $env:POSHNEXT_DATA } else { [IO.Path]::Combine($HOME, '.posh-next') }
 $ThemeDir   = [IO.Path]::Combine($DataDir, 'themes')
 $PreviewDir = [IO.Path]::Combine($DataDir, 'previews')
 $DemoDir    = [IO.Path]::Combine($DataDir, 'demo', 'mein-projekt')
@@ -175,6 +176,57 @@ function Find-Themes([string]$Url) {
   $seen = @{}
   $unique = @($items | Where-Object { if ($seen[$_.Id]) { $false } else { $seen[$_.Id] = $true; $true } } | Sort-Object Name)
   [pscustomobject]@{ Id = (Get-TextHash $u); Title = $title; Kind = $kind; Url = $u; Items = $unique }
+}
+
+# Verstaendlicher Text fuer Netzwerkfehler
+function Get-WebErrorText([string]$Message) {
+  if ($Message -match '\b(404|410)\b') { 'Unter dieser Adresse gibt es nichts (mehr), oder sie ist nicht öffentlich.' }
+  elseif ($Message -match '\b(403|429)\b') { 'GitHub erlaubt gerade keine weiteren Abfragen. Versuche es in einer Stunde noch einmal.' }
+  else { "Nicht erreichbar: $Message" }
+}
+
+# Fragt Theme-Links einzeln ab, ohne sie herunterzuladen. Liefert je Theme: ok, weg oder unklar.
+# Nur 404 und 410 gelten als "weg", alles andere kann eine voruebergehende Stoerung sein.
+function Test-ThemeLinks([object[]]$Items) {
+  $Items | ForEach-Object -ThrottleLimit 8 -Parallel {
+    $s = 'unklar'
+    try {
+      if ($_.Url -match '^https?://') {
+        $c = [int](Invoke-WebRequest ($_.Url -replace '#.*$') -Method Head -TimeoutSec 15 -SkipHttpErrorCheck -Headers @{ 'User-Agent' = 'posh-theme-manager' }).StatusCode
+        $s = if ($c -in 404, 410) { 'weg' } elseif ($c -lt 400) { 'ok' } else { 'unklar' }
+      } else { $s = if ([IO.File]::Exists($_.Url)) { 'ok' } else { 'weg' } }
+    } catch {}
+    [pscustomobject]@{ Name = $_.Name; State = $s }
+  }
+}
+
+# Prueft eine Quelle, ohne etwas zu uebernehmen oder zu entfernen.
+#   $Known  = Themes, die aus dieser Quelle uebernommen sind (Id, Name, Url)
+#   $AllIds = Ids aller vorhandenen Themes, um unbekannte zu zaehlen
+function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
+  $res = @{ Id = $Source.Id; State = 'ok'; Text = ''; New = 0; Gone = @(); Unsure = 0 }
+  $Known = @($Known | Where-Object { $_ }); $check = $Known; $extra = ''
+  if ($Source.Url -and $Source.Kind -ne 'Einzelnes Theme') {
+    try { $f = Find-Themes $Source.Url } catch { $res.State = 'fehler'; $res.Text = Get-WebErrorText $_.Exception.Message; return $res }
+    if (-not $f.Items.Count) { $res.State = 'warnung'; $res.Text = 'Erreichbar, aber dort sind keine Themes mehr zu finden.'; return $res }
+    $ids = @($f.Items.Id); $res.New = @($ids | Where-Object { $_ -notin $AllIds }).Count
+    # Was in der Liste fehlt, wird einzeln nachgeprueft: es kann trotzdem noch da sein.
+    # Diskussionen und Webseiten nennen nur Links, dort kann auch ein gelisteter Link tot sein.
+    if ($Source.Kind -notin 'Diskussionen', 'Webseite') { $check = @($Known | Where-Object { $_.Id -notin $ids }) }
+    if ($res.New) { $extra = if ($res.New -eq 1) { ' 1 weiteres ist dort und noch nicht übernommen.' } else { " $($res.New) weitere sind dort und noch nicht übernommen." } }
+  }
+  $links = @(if ($check.Count) { Test-ThemeLinks $check })
+  $res.Gone = @($links | Where-Object State -eq 'weg' | ForEach-Object Name | Sort-Object); $res.Unsure = @($links | Where-Object State -eq 'unklar').Count
+  $n = $Known.Count; $g = $res.Gone.Count
+  if ($g) {
+    $names = ($res.Gone | Select-Object -First 3) -join ', '; if ($g -gt 3) { $names += " und $($g - 3) weitere" }
+    $res.State = if ($g -eq $n) { 'fehler' } else { 'warnung' }
+    $res.Text = if ($n -eq 1) { 'Das Theme gibt es dort nicht mehr.' } else { "$g von $n Themes gibt es dort nicht mehr: $names." }
+  } elseif ($res.Unsure -and $res.Unsure -eq $n) { $res.State = 'fehler'; $res.Text = 'Gerade nicht erreichbar.' }
+  elseif ($res.Unsure) { $res.State = 'warnung'; $res.Text = "$($res.Unsure) von $n Links ließen sich gerade nicht prüfen." }
+  else { $res.Text = if ($n -eq 0) { 'Erreichbar.' } elseif ($n -eq 1) { 'Erreichbar, das Theme ist noch da.' } else { "Erreichbar, alle $n Themes sind noch da." } }
+  $res.Text += $extra
+  $res
 }
 
 function Get-ThemeFile($Theme, [switch]$Refresh) {

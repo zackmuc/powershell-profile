@@ -74,6 +74,18 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ![Themes hinzufügen](screenshots/github/4-quelle-hinzufuegen.png)
 
+### Quellen prüfen und entfernen
+
+**Quellen verwalten** zeigt alle Quellen:
+
+- **Prüfen** oder **Alle prüfen** schaut nach, ob es die Quelle und ihre Themes noch gibt und ob dort weitere Themes liegen. Dabei wird nichts übernommen oder entfernt.
+- Der **Papierkorb** entfernt eine Quelle nach einer Rückfrage. Favoriten, das aktive Theme und Themes, die auch aus einer anderen Quelle stammen, bleiben erhalten.
+- Behaltene Themes ohne Quelle fallen beim nächsten Start weg, wenn sie weder Favorit noch aktiv sind.
+- *Meine Sammlung* lässt sich prüfen, aber nicht entfernen.
+- Heruntergeladene Dateien und Vorschauen bleiben als Zwischenspeicher in `~\.posh-next`.
+
+![Quellen verwalten](screenshots/github/9-quellen.png)
+
 **Sicherheit:** Themes können eigene Befehle enthalten. Bei Themes aus fremden Quellen entsteht eine Vorschau dann erst nach ausdrücklicher Freigabe.
 
 ## Dashboard und Updates
@@ -107,7 +119,7 @@ Statt des Dashboards gibt es die Varianten `Karte` und `Zeile`. Umstellen in `pr
 
 ## Bekannte Grenzen
 
-- Quellen lassen sich in der Oberfläche noch nicht entfernen.
+- Entfernen lassen sich nur ganze Quellen, keine einzelnen Themes.
 - **Im Terminal testen** ist noch nicht geprüft.
 - Die Terminal-Erkennung ist in Canary echt getestet, in den anderen Terminals nur simuliert.
 - Die Suche in GitHub-Diskussionen ist nur mit angemeldeter GitHub-CLI getestet.
@@ -124,6 +136,7 @@ A prototype that runs next to the regular profile without changing it. All data 
 
 - **Faster start:** ready for input after about 2.5 s instead of 5.5 s. oh-my-posh loads in the background, so the full theme still takes about 5.5 s.
 - **Theme discovery:** enter a GitHub repo, folder, profile, discussions page, gist or website and pick from the themes found. Single theme links still work.
+- **Manage sources:** check whether a source and its themes still exist, or remove it. Favourites and the active theme are kept.
 - **New UI:** search, filters, favourites, large previews, light and dark mode (`mythemes`).
 - **Dashboard and updates:** a background check lists available updates (`poshupdate`), only for the terminal you are actually using. Nothing is ever installed automatically.
 

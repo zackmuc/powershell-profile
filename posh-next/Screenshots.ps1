@@ -22,7 +22,10 @@ $script:steps = @(
     $click = [Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)
     $cnt = { @($ui.FoundList.ItemsSource | ForEach-Object { $_.Use } | Where-Object { $_ }).Count }
     $ui.BtnNone.RaiseEvent($click); $n0 = & $cnt; $ui.BtnAll.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)); $n1 = & $cnt; $ShotLog.Add("Keine -> $n0 gewaehlt, Alle -> $n1 gewaehlt"); Import-Found; $true }
-  { if ($script:Rendering -gt 0) { return $false }; $ShotLog.Add($ui.ToastText.Text); $ui.Toast.Visibility = 'Collapsed'; $script:NavId = 'all'; Update-Nav; Update-Cards; Set-Mode 'Light'; Select-ByName 'M365Princess'; $true }
+  { if ($script:Rendering -gt 0) { return $false }; $ShotLog.Add($ui.ToastText.Text); $ui.Toast.Visibility = 'Collapsed'; $script:NavId = 'all'; Update-Nav; Update-Cards; Show-Manage; foreach ($id in @($Sources.Keys)) { Start-SourceCheck $id }; $true }
+  { if (@($Checks.Values | Where-Object { $_.State -eq 'laeuft' }).Count) { return $false }; foreach ($c in $Checks.Values) { $ShotLog.Add("$($Sources[$c.Id].Title): $($c.State) - $($c.Text)") }
+    Save-Shot '9-quellen'; $script:AskId = @($Sources.Keys)[-1]; Update-SourceRow $script:AskId; $true }
+  { Save-Shot '9-quellen-entfernen'; $ui.Manage.Visibility = 'Collapsed'; Set-Mode 'Light'; Select-ByName 'M365Princess'; $true }
   { Save-Shot '5-hell'
     $had = [IO.File]::Exists($ActiveFile); if (-not $had) { $ui.BtnApply.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)); $ShotLog.Add('Anwenden -> ' + ([IO.File]::ReadAllText($ActiveFile) | ConvertFrom-Json).Name + ' / Anzeige: ' + $ui.ActiveName.Text); [IO.File]::Delete($ActiveFile) } [IO.File]::WriteAllLines([IO.Path]::Combine($Shot, 'log.txt'), $ShotLog); $win.Close(); $true }
 )

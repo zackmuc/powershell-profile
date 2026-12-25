@@ -93,3 +93,10 @@ New-Page '8-poshupdate' @(
   @{ I = "$src\start-poshupdate-canary.png"; C = 0, 0, 1700, 590 }
   @{ L = 'Im Intelligent Terminal' }
   @{ I = "$src\start-poshupdate-intelligent.png"; C = 0, 0, 1700, 550 })
+New-Page '9-quellen' @(
+  @{ T = '9. Quellen prüfen und entfernen' }
+  @{ D = 'Unter »Quellen verwalten« siehst du alle Quellen. »Prüfen« schaut nach, ob es sie und ihre Themes noch gibt, und ändert nichts.' }
+  @{ I = "$src\9-quellen.png"; C = 510, 322, 1140, 704 }
+  @{ L = 'Entfernen mit Rückfrage' }
+  @{ D = 'Der Papierkorb zeigt erst, was wegfällt. Favoriten, das aktive Theme und Themes aus anderen Quellen bleiben.' }
+  @{ I = "$src\9-quellen-entfernen.png"; C = 510, 322, 1140, 704 })

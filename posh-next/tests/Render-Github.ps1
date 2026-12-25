@@ -23,6 +23,6 @@ $cover = {
 foreach ($n in 'foto-1-tippbereit', 'foto-2-fertig') { & $cover "$root\screenshots\$n.png" "$dst\$n.png" @(@(78, 16, 166, 20), @(62, 230, 155, 18)) }
 $old = ''
 if ($OldCard) { $old = "$raw\alt.png"; & $cover $OldCard $old @(@(46, 480, 174, 20), @(256, 297, 84, 19), @(0, 0, 2000, 36)) }
-if (-not $a.WaitForExit(90000)) { $a.Kill(); 'Theme-Manager: Zeitlimit' }
+if (-not $a.WaitForExit(120000)) { $a.Kill(); 'Theme-Manager: Zeitlimit' }
 [void]$b.WaitForExit(20000)
 pwsh -NoProfile -STA -File "$root\tests\Render-Galerie.ps1" -Src $raw -Dst $dst -OldCard $old
