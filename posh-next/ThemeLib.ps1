@@ -23,6 +23,13 @@ function New-ThemeItem([string]$Name, [string]$Url, [string]$Author) {
   [pscustomobject]@{ Id = (Get-TextHash $Url); Name = ($Name -replace $ThemePattern, '' -replace '^\.', ''); Url = $Url; Author = $Author }
 }
 
+# Mitgelieferte Themes aus dem Ordner "themes" neben diesem Skript. Adresse "mitgeliefert/<datei>",
+# damit sie auch nach dem Verschieben des Ordners gefunden werden.
+$OwnDir = [IO.Path]::Combine($PSScriptRoot, 'themes')
+function Get-OwnThemes {
+  if ([IO.Directory]::Exists($OwnDir)) { foreach ($f in [IO.Directory]::GetFiles($OwnDir)) { $n = [IO.Path]::GetFileName($f); if ($n -match $ThemePattern) { New-ThemeItem $n "mitgeliefert/$n" 'mitgeliefert' } } }
+}
+
 # Holt alle Beitraege einer Diskussions-Kategorie. Mit angemeldetem "gh" in einem Rutsch,
 # sonst ueber die oeffentlichen Webseiten.
 function Get-DiscussionPosts([string]$Owner, [string]$Repo, [string]$Slug) {
@@ -194,7 +201,7 @@ function Test-ThemeLinks([object[]]$Items) {
       if ($_.Url -match '^https?://') {
         $c = [int](Invoke-WebRequest ($_.Url -replace '#.*$') -Method Head -TimeoutSec 15 -SkipHttpErrorCheck -Headers @{ 'User-Agent' = 'posh-theme-manager' }).StatusCode
         $s = if ($c -in 404, 410) { 'weg' } elseif ($c -lt 400) { 'ok' } else { 'unklar' }
-      } else { $s = if ([IO.File]::Exists($_.Url)) { 'ok' } else { 'weg' } }
+      } else { $s = if ([IO.File]::Exists(($_.Url -replace '^mitgeliefert/', "$using:OwnDir\"))) { 'ok' } else { 'weg' } }
     } catch {}
     [pscustomobject]@{ Name = $_.Name; State = $s }
   }
@@ -232,6 +239,12 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
 function Get-ThemeFile($Theme, [switch]$Refresh) {
   $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
   $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
+  if ($Theme.Url -match '^mitgeliefert/([^/\\]+)$') {
+    # Geaenderte Fassung uebernehmen und die alte Vorschau verwerfen
+    $txt = [IO.File]::ReadAllText([IO.Path]::Combine($OwnDir, $Matches[1]))
+    if (-not [IO.File]::Exists($file) -or [IO.File]::ReadAllText($file) -ne $txt) { [IO.File]::WriteAllText($file, $txt); [IO.File]::Delete([IO.Path]::Combine($PreviewDir, "$($Theme.Id).svg")) }
+    return $file
+  }
   if ($Refresh -or -not [IO.File]::Exists($file)) {
     $r = Invoke-WebRequest $Theme.Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
     $txt = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
@@ -259,6 +272,7 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
       $psi = [Diagnostics.ProcessStartInfo]::new('oh-my-posh.exe')
       foreach ($a in 'config', 'export', 'image', '--config', $res.File, '--output', $svg, '--terminal-width', '92') { $psi.ArgumentList.Add($a) }
       $psi.Environment['HOME'] = $psi.Environment['USERPROFILE'] = [IO.Path]::GetDirectoryName($DemoDir); $psi.WorkingDirectory = $DemoDir; $psi.CreateNoWindow = $true; $psi.UseShellExecute = $false
+      $psi.Environment['POSH_FCB'] = "Sa 18:30  Bayern – Dortmund"; $psi.Environment['POSH_FCB_MODE'] = 'next'   # Beispiel fuer Themes mit Bayern-Anzeige
       $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true
       $p = [Diagnostics.Process]::Start($psi)
       $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()

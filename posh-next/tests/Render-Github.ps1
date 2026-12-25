@@ -8,6 +8,7 @@ foreach ($x in $raw, $dst) { [void][IO.Directory]::CreateDirectory($x) }
 $env:POSHNEXT_MASK = '1'
 $arg = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File'
 $a = Start-Process pwsh -ArgumentList ($arg + "`"$root\ThemeManager.ps1`"", '-Shot', "`"$raw`"", '-Mode', 'Dark') -PassThru
+$c = Start-Process pwsh -ArgumentList ($arg + "`"$root\tests\Render-Fcb.ps1`"", '-OutDir', "`"$raw`"") -PassThru -WindowStyle Hidden
 $b = Start-Process pwsh -ArgumentList ($arg + "`"$root\tests\Render-Karten.ps1`"", '-OutDir', "`"$raw`"") -PassThru -WindowStyle Hidden
 
 # Uebermalt Rechtecke (x, y, Breite, Hoehe) mit Balken
@@ -24,5 +25,7 @@ foreach ($n in 'foto-1-tippbereit', 'foto-2-fertig') { & $cover "$root\screensho
 $old = ''
 if ($OldCard) { $old = "$raw\alt.png"; & $cover $OldCard $old @(@(46, 480, 174, 20), @(256, 297, 84, 19), @(0, 0, 2000, 36)) }
 if (-not $a.WaitForExit(120000)) { $a.Kill(); 'Theme-Manager: Zeitlimit' }
-[void]$b.WaitForExit(20000)
+[void]$b.WaitForExit(20000); [void]$c.WaitForExit(20000)
+# Foto des Bayern-Themes (tests\Foto-Start.ps1 mit fcb-live): Reitertitel uebermalen
+if ([IO.File]::Exists("$raw\foto-fcb-roh.png")) { & $cover "$raw\foto-fcb-roh.png" "$raw\foto-fcb.png" @(, @(78, 16, 166, 20)) }
 pwsh -NoProfile -STA -File "$root\tests\Render-Galerie.ps1" -Src $raw -Dst $dst -OldCard $old

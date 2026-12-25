@@ -1,0 +1,98 @@
+{
+  "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+  "version": 4,
+  "final_space": true,
+  "console_title_template": "{{ .Folder }}{{ if eq .Env.POSH_FCB_MODE \"live\" }} | {{ .Env.POSH_FCB }}{{ end }}",
+  "palette": {
+    "rot": "#DC052D",
+    "dunkelrot": "#8E0A22",
+    "weiss": "#FFFFFF",
+    "hell": "#E9EAED",
+    "grau": "#454954",
+    "text": "#1B1C20",
+    "gold": "#F0B44C"
+  },
+  "blocks": [
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "text",
+          "style": "diamond",
+          "leading_diamond": "\ue0b6",
+          "foreground": "p:weiss",
+          "background": "p:rot",
+          "template": "\uf1e3 <b>FCB</b> "
+        },
+        {
+          "type": "path",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "foreground": "p:text",
+          "background": "p:weiss",
+          "options": { "style": "agnoster_short", "max_depth": 3, "home_icon": "~" },
+          "template": " \uf07c {{ .Path }} "
+        },
+        {
+          "type": "git",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "foreground": "p:weiss",
+          "background": "p:dunkelrot",
+          "options": { "branch_icon": "\ue0a0 ", "fetch_status": true },
+          "template": " {{ .HEAD }}{{ if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf044 {{ .Working.String }}{{ end }}{{ if .Staging.Changed }} \uf046 {{ .Staging.String }}{{ end }} "
+        },
+        {
+          "type": "executiontime",
+          "style": "powerline",
+          "powerline_symbol": "\ue0b0",
+          "foreground": "p:hell",
+          "background": "p:grau",
+          "options": { "threshold": 2000, "style": "austin" },
+          "template": " {{ .FormattedMs }} "
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "right",
+      "overflow": "break",
+      "segments": [
+        {
+          "type": "text",
+          "style": "diamond",
+          "leading_diamond": "\ue0b6",
+          "trailing_diamond": "\ue0b4",
+          "foreground": "p:hell",
+          "background": "p:grau",
+          "foreground_templates": [
+            "{{ if eq .Env.POSH_FCB_MODE \"live\" }}p:weiss{{ end }}",
+            "{{ if eq .Env.POSH_FCB_MODE \"done\" }}p:rot{{ end }}"
+          ],
+          "background_templates": [
+            "{{ if eq .Env.POSH_FCB_MODE \"live\" }}p:rot{{ end }}",
+            "{{ if eq .Env.POSH_FCB_MODE \"done\" }}p:weiss{{ end }}"
+          ],
+          "template": "{{ if .Env.POSH_FCB }}\uf1e3 {{ if ne .Env.POSH_FCB_MODE \"next\" }}<b>{{ .Env.POSH_FCB }}</b>{{ else }}{{ .Env.POSH_FCB }}{{ end }}{{ end }}"
+        }
+      ]
+    },
+    {
+      "type": "prompt",
+      "alignment": "left",
+      "newline": true,
+      "segments": [
+        {
+          "type": "status",
+          "style": "plain",
+          "foreground": "p:rot",
+          "foreground_templates": [ "{{ if gt .Code 0 }}p:gold{{ end }}" ],
+          "options": { "always_enabled": true },
+          "template": "{{ if gt .Code 0 }}{{ .Code }} {{ end }}\u276f"
+        }
+      ]
+    }
+  ]
+}

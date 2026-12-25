@@ -225,7 +225,7 @@ function Update-Info {
 }
 function Show-Hero {
   $t = $script:Selected; if (-not $t) { return }
-  $ui.HeroName.Text = $t.Name; $ui.HeroAuthor.Text = "von $($t.Author)"
+  $ui.HeroName.Text = $t.Name; $ui.HeroAuthor.Text = if ($t.Author -eq 'mitgeliefert') { 'mitgeliefert' } else { "von $($t.Author)" }
   $ui.HeroImg.Source = $t.Image; $ui.Stage.Background = $t.TermBg
   $ui.HeroNote.Visibility = if ($t.Image) { 'Collapsed' } else { 'Visible' }
   $ui.HeroText.Text = if ($t.HasCommand) { 'Dieses Theme führt eigene Befehle aus. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' } else { $t.Status }
@@ -255,6 +255,7 @@ function Set-ActiveTheme {
 }
 function Test-ThemeInTerminal {
   $t = $script:Selected; if (-not $t -or -not $t.File) { return }
+  if ([IO.File]::ReadAllText($t.File).Contains('POSH_FCB')) { $env:POSH_FCB = 'Sa 18:30  Bayern – Dortmund'; $env:POSH_FCB_MODE = 'next' }   # nur Beispieltext
   $cmd = "oh-my-posh init pwsh --config '$($t.File.Replace("'", "''"))' | Invoke-Expression"
   Start-Process pwsh -ArgumentList '-NoLogo', '-NoProfile', '-NoExit', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))) -WorkingDirectory $DemoDir
 }
@@ -329,8 +330,8 @@ function Show-Manage {
   $script:AskId = ''; $SrcRows.Clear(); $list = [Collections.Generic.List[object]]::new()
   foreach ($s in $Sources.Values) {
     $e = [Dynamic.ExpandoObject]::new(); $e.Id = $s.Id; $e.Title = $s.Title; $e.Icon = Get-KindIcon $s.Kind
-    $e.Url = if ($s.Url) { $s.Url } else { 'Aus deinem bisherigen Profil übernommen, bleibt immer erhalten' }
-    $e.RmVis = if ($s.Id -eq 'mine') { 'Hidden' } else { 'Visible' }; $e.AskText = ''
+    $e.Url = if ($s.Url) { $s.Url } elseif ($s.Id -eq 'own') { 'Mit dem Theme-Manager mitgeliefert, bleibt immer erhalten' } else { 'Aus deinem bisherigen Profil übernommen, bleibt immer erhalten' }
+    $e.RmVis = if ($s.Id -in 'mine', 'own') { 'Hidden' } else { 'Visible' }; $e.AskText = ''
     $SrcRows[$s.Id] = $e; Update-SourceRow $s.Id; $list.Add($e.PSObject.BaseObject)
   }
   $ui.SrcList.ItemsSource = $list; $ui.Manage.Visibility = 'Visible'; [void]$ui.BtnManageClose.Focus()
@@ -347,7 +348,7 @@ function Start-SourceCheck([string]$Id) {
   }
 }
 function Remove-Source([string]$Id) {
-  $s = $Sources[$Id]; if (-not $s -or $Id -eq 'mine') { return }
+  $s = $Sources[$Id]; if (-not $s -or $Id -in 'mine', 'own') { return }
   $p = Get-RemovePlan $Id
   foreach ($t in $p.Go) { $Themes.Remove($t.Id) }
   foreach ($t in $Themes.Values) { if ($Id -in $t.Src) { $t.Src = @($t.Src | Where-Object { $_ -ne $Id }) } }
@@ -409,6 +410,14 @@ if ([IO.File]::Exists($LibFile)) {
   if ([IO.File]::Exists($old)) { foreach ($t in ([IO.File]::ReadAllText($old) | ConvertFrom-Json)) { $a = if ($t.Url -match 'githubusercontent\.com/([^/]+)/') { $Matches[1] } else { 'lokal' }; [void](Add-Theme (New-ThemeItem $t.Name $t.Url $a) 'mine' $false) } }
   $off = 'https://github.com/JanDeDobbeleer/oh-my-posh'; $oid = Get-TextHash $off
   $Sources[$oid] = [pscustomobject]@{ Id = $oid; Title = 'oh-my-posh (offiziell)'; Kind = 'GitHub-Repo'; Url = $off }
+}
+# Mitgelieferte Themes: neue aufnehmen, nicht mehr vorhandene streichen
+$own = @(Get-OwnThemes)
+foreach ($t in @($Themes.Values | Where-Object { 'own' -in $_.Src })) { if ($t.Id -notin $own.Id) { $Themes.Remove($t.Id) } }
+if ($own.Count) {
+  $newOwn = -not $Sources.Contains('own'); if ($newOwn) { $Sources.Insert(@($Sources.Keys).IndexOf('mine') + 1, 'own', [pscustomobject]@{ Id = 'own'; Title = 'Eigene Themes'; Kind = 'Sammlung'; Url = $null }) }
+  foreach ($t in $own) { if (Add-Theme $t 'own' $true) { $newOwn = $true } }
+  if ($newOwn -and -not $script:FirstRun) { Save-Library }
 }
 if (-not $Mode) { $Mode = if ((Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction Ignore) -eq 1) { 'Light' } else { 'Dark' } }
 Set-Mode $Mode; Update-Active

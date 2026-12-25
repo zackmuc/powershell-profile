@@ -10,10 +10,10 @@
 #     beim naechsten Prompt.
 
 $global:PoshNext = @{
-  Data   = [IO.Path]::Combine($HOME, '.posh-next')
+  Data   = $(if ($env:POSHNEXT_DATA) { $env:POSHNEXT_DATA } else { [IO.Path]::Combine($HOME, '.posh-next') })   # Tests nehmen einen eigenen Ordner
   Root   = $PSScriptRoot
   Start  = [Diagnostics.Stopwatch]::GetTimestamp()
-  Loaded = $false; Stamp = [DateTime]::MinValue; Name = ''; File = ''; LoadMs = 0; Error = ''
+  Loaded = $false; Fcb = $false; Stamp = [DateTime]::MinValue; Name = ''; File = ''; LoadMs = 0; Error = ''
 }
 
 function global:mythemes {
@@ -23,12 +23,21 @@ function global:mythemes {
 
 # Liest das gewaehlte Theme, wenn sich active.json geaendert hat. Kostet sonst nur einen Dateistempel.
 function global:Update-PoshNextTheme {
+  Read-PoshNextTheme
+  # Themes mit Bayern-Anzeige: Spieldaten bereitstellen (Fcb.ps1), sonst passiert hier nichts
+  if ($PoshNext.Fcb -and $PoshNext.Loaded) {
+    if (-not $global:Fcb) { . ([IO.Path]::Combine($PoshNext.Root, 'Fcb.ps1')) }
+    Set-FcbEnv
+  }
+}
+function global:Test-PoshNextFcb { $PoshNext.Fcb = [IO.File]::Exists($PoshNext.File) -and [IO.File]::ReadAllText($PoshNext.File).Contains('POSH_FCB') }
+function global:Read-PoshNextTheme {
   $f = "$($PoshNext.Data)\active.json"
   $s = [IO.File]::GetLastWriteTimeUtc($f)
   if ($s -eq $PoshNext.Stamp -or -not [IO.File]::Exists($f)) { return }
   $PoshNext.Stamp = $s
   $j = [Text.Json.JsonDocument]::Parse([IO.File]::ReadAllText($f)).RootElement
-  $PoshNext.Name = $j.GetProperty('Name').GetString(); $PoshNext.File = $j.GetProperty('File').GetString()
+  $PoshNext.Name = $j.GetProperty('Name').GetString(); $PoshNext.File = $j.GetProperty('File').GetString(); Test-PoshNextFcb
   # Neue Sitzungs-ID, sonst behaelt oh-my-posh das Theme aus seinem Sitzungs-Cache
   if ($PoshNext.Loaded) { $env:POSH_CONFIG = $PoshNext.File; $env:POSH_SESSION_ID = [guid]::NewGuid().ToString() }
 }
@@ -77,7 +86,7 @@ Update-PoshNextTheme
 if (-not $PoshNext.File) {
   # Noch nichts gewaehlt: dein aktuelles Theme uebernehmen (nur lesen)
   $f = [IO.Path]::Combine($HOME, '.posh_last_theme.txt')
-  if ([IO.File]::Exists($f)) { $PoshNext.File = [IO.File]::ReadAllText($f).Trim(); $PoshNext.Name = [IO.Path]::GetFileName($PoshNext.File) -replace '\.omp\.\w+$', '' }
+  if ([IO.File]::Exists($f)) { $PoshNext.File = [IO.File]::ReadAllText($f).Trim(); $PoshNext.Name = [IO.Path]::GetFileName($PoshNext.File) -replace '\.omp\.\w+$', ''; Test-PoshNextFcb }
 }
 
 # Startkarte: Zeile, Karte oder Dashboard
@@ -94,7 +103,11 @@ if ($PoshNext.File) {
       $PoshNext.ReadyMs = [int]([DateTime]::Now - [Diagnostics.Process]::GetCurrentProcess().StartTime).TotalMilliseconds
       # Fuer den naechsten Start merken (hoechstens einmal am Tag je Ordner und Breite)
       $f = Get-PoshNextPromptFile
-      if ([IO.File]::GetLastWriteTime($f).Date -ne [DateTime]::Today) { [IO.File]::WriteAllText($f, (prompt)) }
+      if ([IO.File]::GetLastWriteTime($f).Date -ne [DateTime]::Today) {
+        # Ohne Spielstand merken, sonst staende beim naechsten Start kurz ein alter da
+        if ($global:Fcb) { $Fcb.Hide = $true }
+        try { [IO.File]::WriteAllText($f, (prompt)) } finally { if ($global:Fcb) { $Fcb.Hide = $false } }
+      }
       Start-PoshUpdateCheck
     } catch { $PoshNext.Error = "$_" }
   }

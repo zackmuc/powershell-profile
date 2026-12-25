@@ -86,7 +86,40 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ![Quellen verwalten](screenshots/github/9-quellen.png)
 
-**Sicherheit:** Themes können eigene Befehle enthalten. Bei Themes aus fremden Quellen entsteht eine Vorschau dann erst nach ausdrücklicher Freigabe.
+### Eigene Themes
+
+Theme-Dateien (`.omp.json`, `.omp.yaml`, `.omp.toml`) im Ordner `themes` erkennt der Theme-Manager beim Start selbst. Sie stehen links unter **Eigene Themes**. Geänderte Dateien bekommen eine neue Vorschau.
+
+## Bayern-Theme mit Spielstand
+
+![Bayern-Theme](screenshots/github/10-fcb-live.png)
+
+`fcb-live` zeigt rechts das nächste Spiel des FC Bayern in allen Wettbewerben und während des Spiels den Spielstand.
+
+- Der Stand wird im Spiel alle 30 Sekunden geholt. Ein Tor erscheint ohne Tastendruck, solange die Eingabezeile leer ist und kein Befehl läuft.
+- Das Ergebnis bleibt bis 14 Stunden nach dem Anpfiff stehen.
+- Es startet keine zweite PowerShell, und die Eingabe wartet nicht auf das Netz.
+- Ohne Verbindung steht bei einem laufenden Spiel die Uhrzeit des letzten Stands dabei.
+- Die Daten kommen von einer öffentlichen, aber inoffiziellen ESPN-Schnittstelle. Sie kann sich jederzeit ändern.
+
+**In posh-next:** `mythemes` öffnen, unter *Eigene Themes* `fcb-live` wählen und **Anwenden** drücken.
+
+**Einzeln herunterladen, ohne posh-next** (PowerShell 7.5 oder neuer, Nerd Font). Es braucht zwei Dateien: das Theme und `Fcb.ps1`, das die Spieldaten holt. Ohne `Fcb.ps1` funktioniert das Theme auch, nur ohne Spielanzeige.
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\fcb-live" | Out-Null; foreach ($f in 'themes/fcb-live.omp.json', 'Fcb.ps1') { Invoke-WebRequest "https://raw.githubusercontent.com/zackmuc/powershell-profile/posh-next/posh-next/$f" -OutFile "$HOME\fcb-live\$(Split-Path $f -Leaf)" }
+```
+
+Dann im eigenen Profil diese zwei Zeilen statt der bisherigen oh-my-posh-Zeile eintragen:
+
+```powershell
+oh-my-posh init pwsh --config "$HOME\fcb-live\fcb-live.omp.json" | Invoke-Expression
+. "$HOME\fcb-live\Fcb.ps1"
+```
+
+## Sicherheit
+
+Themes können eigene Befehle enthalten. Bei Themes aus fremden Quellen entsteht eine Vorschau dann erst nach ausdrücklicher Freigabe.
 
 ## Dashboard und Updates
 
@@ -112,6 +145,8 @@ Statt des Dashboards gibt es die Varianten `Karte` und `Zeile`. Umstellen in `pr
 | `UpdateCheck.ps1` | Update-Prüfung im Hintergrund |
 | `ThemeManager.ps1` | Oberfläche |
 | `ThemeLib.ps1` | Themes suchen, laden und Vorschauen erzeugen |
+| `Fcb.ps1` | nächstes Bayern-Spiel und Spielstand |
+| `themes\` | eigene Themes |
 | `Start-Konsole.ps1` | öffnet eine Konsole zum Ausprobieren |
 | `Screenshots.ps1`, `tests\` | Tests, Zeitmessung und Bilder |
 
@@ -119,6 +154,7 @@ Statt des Dashboards gibt es die Varianten `Karte` und `Zeile`. Umstellen in `pr
 
 ## Bekannte Grenzen
 
+- Der Live-Stand ist mit einem nachgestellten Spiel getestet, noch nicht mit einem echten.
 - Entfernen lassen sich nur ganze Quellen, keine einzelnen Themes.
 - **Im Terminal testen** ist noch nicht geprüft.
 - Die Terminal-Erkennung ist in Canary echt getestet, in den anderen Terminals nur simuliert.
@@ -137,6 +173,7 @@ A prototype that runs next to the regular profile without changing it. All data 
 - **Faster start:** ready for input after about 2.5 s instead of 5.5 s. oh-my-posh loads in the background, so the full theme still takes about 5.5 s.
 - **Theme discovery:** enter a GitHub repo, folder, profile, discussions page, gist or website and pick from the themes found. Single theme links still work.
 - **Manage sources:** check whether a source and its themes still exist, or remove it. Favourites and the active theme are kept.
+- **Bayern theme:** `fcb-live` shows the next FC Bayern match and the live score. Works standalone with `Fcb.ps1`.
 - **New UI:** search, filters, favourites, large previews, light and dark mode (`mythemes`).
 - **Dashboard and updates:** a background check lists available updates (`poshupdate`), only for the terminal you are actually using. Nothing is ever installed automatically.
 

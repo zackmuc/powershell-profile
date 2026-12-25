@@ -96,7 +96,16 @@ New-Page '8-poshupdate' @(
 New-Page '9-quellen' @(
   @{ T = '9. Quellen prüfen und entfernen' }
   @{ D = 'Unter »Quellen verwalten« siehst du alle Quellen. »Prüfen« schaut nach, ob es sie und ihre Themes noch gibt, und ändert nichts.' }
-  @{ I = "$src\9-quellen.png"; C = 510, 322, 1140, 704 }
+  @{ I = "$src\9-quellen.png"; C = 510, 251, 1140, 847 }
   @{ L = 'Entfernen mit Rückfrage' }
   @{ D = 'Der Papierkorb zeigt erst, was wegfällt. Favoriten, das aktive Theme und Themes aus anderen Quellen bleiben.' }
-  @{ I = "$src\9-quellen-entfernen.png"; C = 510, 322, 1140, 704 })
+  @{ I = "$src\9-quellen-entfernen.png"; C = 510, 251, 1140, 847 })
+if ([IO.File]::Exists("$src\fcb-live.png")) {
+  New-Page '10-fcb-live' @(
+    @{ T = '10. Bayern-Theme mit Spielstand' }
+    @{ D = 'Rechts steht das nächste Spiel, in allen Wettbewerben. Während des Spiels wird daraus der aktuelle Spielstand.' }
+    if ([IO.File]::Exists("$src\foto-fcb.png")) { @{ L = 'Echtes Foto aus dem Terminal' }; @{ I = "$src\foto-fcb.png"; C = 8, 0, 1232, 290 } }
+    @{ L = 'Vor dem Spiel' }; @{ I = "$src\fcb-next.png" }
+    @{ L = 'Während des Spiels (Beispiel)' }; @{ D = 'Ein Tor erscheint von selbst, ohne dass du Enter drückst.' }; @{ I = "$src\fcb-live.png" }
+    @{ L = 'Nach dem Abpfiff (Beispiel)' }; @{ I = "$src\fcb-done.png" })
+}
