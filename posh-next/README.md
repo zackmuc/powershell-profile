@@ -86,6 +86,13 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ![Quellen verwalten](screenshots/github/9-quellen.png)
 
+### Einzelne Themes entfernen
+
+- Der **Papierkorb** neben dem Herz oder die Taste **Entf** entfernt das gewählte Theme. Das aktive Theme bleibt.
+- Entfernte Themes stehen links unter **Entfernt** und lassen sich dort **wiederherstellen**. Die Suche nach neuen Themes bringt sie nicht von selbst zurück.
+- Gibt es Themes an der Quelle nicht mehr, bietet **Quellen verwalten** nach dem Prüfen an, alle fehlenden auf einmal zu entfernen.
+- Die bisherige Sammlung des alten Profils wird dabei nicht verändert.
+
 ### Deutsch oder Englisch
 
 Oben rechts im Theme-Manager schaltest du mit **DE** und **EN** um. Die Wahl bleibt gespeichert. Ohne Wahl richtet sich die Sprache nach Windows. Startkarte und `poshupdate` sind noch nur auf Deutsch.
@@ -159,7 +166,6 @@ Statt des Dashboards gibt es die Varianten `Karte` und `Zeile`. Umstellen in `pr
 ## Bekannte Grenzen
 
 - Der Live-Stand ist mit einem nachgestellten Spiel getestet, noch nicht mit einem echten.
-- Entfernen lassen sich nur ganze Quellen, keine einzelnen Themes.
 - **Im Terminal testen** ist noch nicht geprüft.
 - Die Terminal-Erkennung ist in Canary echt getestet, in den anderen Terminals nur simuliert.
 - Die Suche in GitHub-Diskussionen ist nur mit angemeldeter GitHub-CLI getestet.
@@ -177,6 +183,7 @@ A prototype that runs next to the regular profile without changing it. All data 
 - **Faster start:** ready for input after about 2.5 s instead of 5.5 s. oh-my-posh loads in the background, so the full theme still takes about 5.5 s.
 - **Theme discovery:** enter a GitHub repo, folder, profile, discussions page, gist or website and pick from the themes found. Single theme links still work.
 - **Manage sources:** check whether a source and its themes still exist, or remove it. Favourites and the active theme are kept.
+- **Remove themes:** remove single themes, restore them under *Removed*, or remove all missing ones after a source check.
 - **German or English:** switch the theme manager with DE / EN.
 - **Bayern theme:** `fcb-live` shows the next FC Bayern match and the live score. Works standalone with `Fcb.ps1`.
 - **New UI:** search, filters, favourites, large previews, light and dark mode (`mythemes`).

@@ -1,4 +1,4 @@
-﻿# ThemeLib.ps1 - Theme-Suche, Download, Rendern, SVG -> WPF
+# ThemeLib.ps1 - Theme-Suche, Download, Rendern, SVG -> WPF
 # PROTOTYP: schreibt ausschliesslich nach ~\.posh-next. Das echte Profil, C:\_posh und die
 # .posh_*-Dateien im Benutzerordner werden nur gelesen bzw. gar nicht angefasst.
 
@@ -208,7 +208,7 @@ function Test-ThemeLinks([object[]]$Items) {
         $s = if ($c -in 404, 410) { 'weg' } elseif ($c -lt 400) { 'ok' } else { 'unklar' }
       } else { $s = if ([IO.File]::Exists(($_.Url -replace '^mitgeliefert/', "$using:OwnDir\"))) { 'ok' } else { 'weg' } }
     } catch {}
-    [pscustomobject]@{ Name = $_.Name; State = $s }
+    [pscustomobject]@{ Id = $_.Id; Name = $_.Name; State = $s }
   }
 }
 
@@ -216,7 +216,7 @@ function Test-ThemeLinks([object[]]$Items) {
 #   $Known  = Themes, die aus dieser Quelle uebernommen sind (Id, Name, Url)
 #   $AllIds = Ids aller vorhandenen Themes, um unbekannte zu zaehlen
 function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
-  $res = @{ Id = $Source.Id; State = 'ok'; Text = ''; New = 0; Gone = @(); Unsure = 0 }
+  $res = @{ Id = $Source.Id; State = 'ok'; Text = ''; New = 0; Gone = @(); GoneIds = @(); Unsure = 0 }
   $Known = @($Known | Where-Object { $_ }); $check = $Known; $extra = ''
   if ($Source.Url -and $Source.Kind -ne 'Einzelnes Theme') {
     try { $f = Find-Themes $Source.Url } catch { $res.State = 'fehler'; $res.Text = Get-WebErrorText $_.Exception.Message; return $res }
@@ -229,6 +229,7 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
   }
   $links = @(if ($check.Count) { Test-ThemeLinks $check })
   $res.Gone = @($links | Where-Object State -eq 'weg' | ForEach-Object Name | Sort-Object); $res.Unsure = @($links | Where-Object State -eq 'unklar').Count
+  $res.GoneIds = @($links | Where-Object State -eq 'weg' | ForEach-Object Id)
   $n = $Known.Count; $g = $res.Gone.Count
   if ($g) {
     $names = ($res.Gone | Select-Object -First 3) -join ', '; if ($g -gt 3) { $names += L " und $($g - 3) weitere" " and $($g - 3) more" }
