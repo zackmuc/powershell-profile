@@ -49,7 +49,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -STA -File .\powershell-profile\posh-nex
 | Befehl | Wirkung |
 |---|---|
 | `mythemes` | öffnet den Theme-Manager in einem eigenen Fenster |
-| `poshupdate` | zeigt verfügbare Updates mit Befehl zum Kopieren |
+| `poshupdate` | zeigt verfügbare Updates mit Befehl zum Kopieren; ist der Stand älter als eine Stunde, prüft es vorher neu |
 | `poshupdate -Neu` | prüft sofort neu (etwa 20 Sekunden) |
 | `poshinfo` | zeigt Theme, Pfade, erkanntes Terminal und Ladezeiten |
 

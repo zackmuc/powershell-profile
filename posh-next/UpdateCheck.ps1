@@ -44,4 +44,4 @@ else { $found = $old | Where-Object { $_.Split("`t")[1] -notin ($skip + 'winget-
 foreach ($f in $found) { $rows.Add($f) }
 
 # Nur bei mindestens einer Antwort speichern, sonst bleibt der alte Stand
-if ($ok) { [IO.File]::WriteAllLines("$file.neu", $rows); [IO.File]::Move("$file.neu", $file, $true) }
+if ($ok) { [IO.File]::WriteAllLines("$file.$PID.neu", $rows); [IO.File]::Move("$file.$PID.neu", $file, $true) } # eigene Zwischendatei: Hintergrund und poshupdate koennen gleichzeitig laufen

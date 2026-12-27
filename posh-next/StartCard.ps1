@@ -156,10 +156,12 @@ function global:Get-PoshUpdateText {
   $out.ToString()
 }
 
-# Zeigt Updates mit Befehlen zum Kopieren. Installiert selbst nichts. -Neu prueft sofort.
+# Zeigt Updates mit Befehlen zum Kopieren. Installiert selbst nichts.
+# Ist der gespeicherte Stand aelter als eine Stunde, wird vorher neu geprueft; -Neu prueft immer.
 function global:poshupdate([switch]$Neu) {
   $f = "$($PoshNext.Data)\updates.txt"
-  if ($Neu -or -not [IO.File]::Exists($f)) {
+  # Fehlt die Datei, liefert GetLastWriteTime das Jahr 1601, also wird auch dann geprueft
+  if ($Neu -or [IO.File]::GetLastWriteTime($f) -lt [DateTime]::Now.AddHours(-1)) {
     $before = [IO.File]::GetLastWriteTime($f)
     Write-Host '  Suche nach Updates, das dauert etwa 20 Sekunden ...' -ForegroundColor DarkGray
     pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$($PoshNext.Root)\UpdateCheck.ps1" -Data $PoshNext.Data
