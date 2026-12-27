@@ -87,6 +87,29 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ![Quellen verwalten](screenshots/github/9-quellen.png)
 
+### Themen-Seite von GitHub als Quelle
+
+Bei **Quelle hinzufügen** geht auch eine Themen-Seite wie `https://github.com/topics/oh-my-posh-theme`. posh-next durchsucht alle dort eingetragenen Projekte, nach Autor sortiert. Unveränderte Kopien der offiziellen Themes werden ausgeblendet.
+
+- Nichts ist vorausgewählt. Hake an, was du möchtest.
+- **Nach neuen Themes suchen** übernimmt von Themen-Seiten nichts von selbst, denn jeder kann sein Projekt dort eintragen. Für Neues gibst du die Adresse noch einmal ein.
+- Ohne angemeldetes `gh` erlaubt GitHub dafür zu wenige Abfragen.
+
+### Gleiche Namen und gleiche Inhalte
+
+- Dieselbe Adresse wird nie doppelt übernommen, sie steht als »schon vorhanden« in der Liste.
+- Hat ein neues Theme einen schon vergebenen Namen, steht der Autor in Klammern dahinter.
+- Bei GitHub-Projekten und Themen-Seiten wird inhaltsgleiches als »gleich wie …« markiert und nicht angehakt. Bei Gists, Webseiten und Diskussionen wird das nicht geprüft.
+
+### Themes mit eigenen Befehlen
+
+Manche Themes führen bei jedem Prompt eigene Befehle aus. Sie sind in der Liste mit **Befehle** gekennzeichnet.
+
+- **Vorschau**, **Anwenden** und **Im Terminal testen** fragen erst nach und zeigen, was ausgeführt würde. Erst der zweite Klick führt es aus.
+- Auch beim Testen laufen die Befehle wirklich, es gibt keine abgeschottete Probe.
+- Ausnahme: Themes aus **Meine Sammlung** gelten als deine eigenen, ihre Vorschau entsteht ohne Rückfrage.
+- Verschleierte Schreibweisen werden mit erkannt. Trotzdem gilt: Nimm nur Themes aus Quellen, denen du traust.
+
 ### Themes aktualisieren
 
 **Themes aktualisieren** links unten lädt alle Themes neu und zeichnet die Vorschauen neu, zum Beispiel nach einem oh-my-posh-Update. Das läuft im Hintergrund und kann bei 150 Themes gut eine Minute dauern.
@@ -95,6 +118,15 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 - Enthält eine geänderte Fassung eigene Befehle, wird sie nicht übernommen und in der Meldung genannt. So kommt kein neuer Befehl ungefragt in deinen Prompt.
 - Themes mit Befehlen behalten ihre bisherige Vorschau. Entfernte Themes werden nicht aktualisiert.
 - Code, der direkt in einem Diskussionsbeitrag steht, holt **Nach neuen Themes suchen**.
+
+### Einmal am Tag automatisch
+
+Läuft eine posh-next-Konsole, lädt sie die Themes einmal am Tag unsichtbar neu. Du musst nicht warten, die Konsole bleibt benutzbar.
+
+- Geprüft wird beim Start und, wenn die Konsole tagelang offen bleibt, beim nächsten Prompt, sobald das letzte Mal 20 Stunden her ist.
+- Es gelten dieselben Regeln wie beim Knopf. Nur wenn sich etwas geändert hat, steht beim nächsten Start eine Zeile unter der Startkarte.
+- Neue Themes werden dabei nicht gesucht.
+- Abschalten: in `profile-next.ps1` `AutoThemes = $false` setzen.
 
 ### Einzelne Themes entfernen
 
@@ -195,6 +227,9 @@ A prototype that runs next to the regular profile without changing it. All data 
 - **Theme discovery:** enter a GitHub repo, folder, profile, discussions page, gist or website and pick from the themes found. Single theme links still work.
 - **Manage sources:** check whether a source and its themes still exist, or remove it. Favourites and the active theme are kept.
 - **Remove themes:** remove single themes, restore or permanently delete them under *Removed*, or remove all missing ones after a source check.
+- **GitHub topic pages as a source:** e.g. `github.com/topics/oh-my-posh-theme`. Nothing is preselected. Same names get the author added, identical content is marked.
+- **Themes with commands:** preview, Apply and Try ask first and show what would be run.
+- **Daily update:** an open console reloads the themes once a day in the background (`AutoThemes = $false` turns it off).
 - **Update themes:** downloads all themes again and redraws the previews. A changed version that runs its own commands is not taken over.
 - **German or English:** switch the theme manager with DE / EN.
 - **Bayern theme:** `fcb-live` shows the next FC Bayern match and the live score. Works standalone with `Fcb.ps1`.

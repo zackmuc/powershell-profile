@@ -24,6 +24,13 @@ function Get-TextHash([string]$Text) {
   [Convert]::ToHexString($b, 0, 8).ToLowerInvariant()
 }
 
+# Die Kennung, unter der git eine Datei fuehrt: damit laesst sich Inhalt vergleichen, ohne ihn zu laden
+function Get-BlobSha([string]$File) {
+  $b = [IO.File]::ReadAllBytes($File); $h = [Text.Encoding]::ASCII.GetBytes("blob $($b.Length)`0")
+  $all = [byte[]]::new($h.Length + $b.Length); $h.CopyTo($all, 0); $b.CopyTo($all, $h.Length)
+  [Convert]::ToHexString([Security.Cryptography.SHA1]::HashData($all)).ToLowerInvariant()
+}
+
 function New-ThemeItem([string]$Name, [string]$Url, [string]$Author) {
   [pscustomobject]@{ Id = (Get-TextHash $Url); Name = ($Name -replace $ThemePattern, '' -replace '^\.', ''); Url = $Url; Author = $Author }
 }
@@ -75,6 +82,7 @@ function Get-DiscussionPosts([string]$Owner, [string]$Repo, [string]$Slug) {
 # Erkennt, was hinter einer URL steckt, und liefert alle Themes dort.
 #   github.com/<user>/<repo>[/tree/<branch>/<ordner>]  -> ganzes Repo bzw. Ordner
 #   github.com/<user>                                  -> alle Repos mit passendem Namen + Gists
+#   github.com/topics/<thema>                          -> alle Repos der Themenseite, ohne exakte Kopien
 #   gist.github.com/<user>  |  gist.github.com/<user>/<id>
 #   github.com/<user>/<repo>/discussions/categories/<name> -> Links und eingefuegter Code
 #   direkte Datei (.omp.json/.yaml/.toml), auch github.com/.../blob/...
@@ -83,7 +91,7 @@ function Find-Themes([string]$Url) {
   $u = $Url.Trim().TrimEnd('/')
   if ($u -notmatch '^https?://') { $u = "https://$u" }
   $items = [Collections.Generic.List[object]]::new()
-  $kind = ''; $title = ''
+  $kind = ''; $title = ''; $skipped = 0
   $hasGh = [bool](Get-Command gh -ErrorAction Ignore)
   # Mit angemeldetem gh: 5000 Abfragen je Stunde, sonst anonym nur 60
   $api = {
@@ -104,14 +112,16 @@ function Find-Themes([string]$Url) {
     }
   }
   $addRepo = {
-    param($owner, $repo, $branch, $sub)
+    param($owner, $repo, $branch, $sub, $tree, $shas)
     if (-not $branch) { $branch = (& $api "repos/$owner/$repo").default_branch }
-    $tree = & $api "repos/$owner/$repo/git/trees/$([Uri]::EscapeDataString($branch))?recursive=1"
+    if (-not $tree) { $tree = & $api "repos/$owner/$repo/git/trees/$([Uri]::EscapeDataString($branch))?recursive=1" }
     $files = @($tree.tree | Where-Object { $_.type -eq 'blob' -and $_.path -match $ThemePattern -and $_.path -notmatch '(^|/)(test|tests|testdata)/' })
     if ($sub) { $files = @($files | Where-Object { $_.path.StartsWith("$sub/") }) }
     foreach ($f in $files) {
+      if ($null -ne $shas -and -not $shas.Add($f.sha)) { continue }   # gleicher Inhalt schon gesehen
       $p = ($f.path -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
-      $items.Add((New-ThemeItem (Split-Path $f.path -Leaf) "https://raw.githubusercontent.com/$owner/$repo/$branch/$p" $owner))
+      $it = New-ThemeItem (Split-Path $f.path -Leaf) "https://raw.githubusercontent.com/$owner/$repo/$branch/$p" $owner
+      $it | Add-Member Sha $f.sha; $items.Add($it)
     }
   }
 
@@ -130,6 +140,29 @@ function Find-Themes([string]$Url) {
   elseif ($u -match '^https?://gist\.github\.com/([^/]+)$') {
     $kind = 'Gist-Sammlung'; $title = "$($Matches[1]) (Gists)"
     foreach ($g in @(& $api "users/$($Matches[1])/gists?per_page=100")) { & $addGist $g }
+  }
+  elseif ($u -match '^https?://github\.com/topics/([\w.-]+)') {
+    $topic = $Matches[1].ToLowerInvariant(); $kind = 'Themenseite'; $title = $topic; $u = "https://github.com/topics/$topic"
+    $repos = [Collections.Generic.List[object]]::new()
+    for ($page = 1; $page -le 3; $page++) {
+      $found = @((& $api "search/repositories?q=topic:$topic&sort=stars&per_page=100&page=$page").items)
+      $repos.AddRange([object[]]$found); if ($found.Count -lt 100) { break }
+    }
+    $trees = @{}
+    $repos | ForEach-Object -ThrottleLimit 8 -Parallel {
+      $p = "repos/$($_.full_name)/git/trees/$([Uri]::EscapeDataString($_.default_branch))?recursive=1"
+      $t = $null
+      if ($using:hasGh) { $j = gh api $p 2>$null; if ($LASTEXITCODE -eq 0) { $t = $j | ConvertFrom-Json } }
+      if ($null -eq $t) { try { $t = Invoke-RestMethod "https://api.github.com/$p" -Headers $using:ApiHeaders -TimeoutSec 30 } catch {} }
+      @{ Name = $_.full_name; Tree = $t }
+    } | ForEach-Object { if ($_.Tree) { $trees[$_.Name] = $_.Tree } }
+    $skipped = $repos.Count - $trees.Count
+    if ($repos.Count -and -not $trees.Count) { throw (L '403: GitHub erlaubt gerade keine Abfragen.' '403: GitHub allows no requests right now.') }
+    # Unveraenderte Kopien der offiziellen Themes ausblenden, die kommen ueber ihre eigene Quelle
+    $shas = [Collections.Generic.HashSet[string]]::new()
+    try { foreach ($f in (& $api 'repos/JanDeDobbeleer/oh-my-posh/git/trees/main?recursive=1').tree) { if ($f.path -match "^themes/.+$ThemePattern") { [void]$shas.Add($f.sha) } } } catch {}
+    # Nach Sternen: von mehrfach vorhandenen Dateien bleibt die aus dem bekanntesten Projekt
+    foreach ($x in $repos) { if ($trees.ContainsKey($x.full_name)) { & $addRepo $x.owner.login $x.name $x.default_branch $null $trees[$x.full_name] $shas } }
   }
   elseif ($u -match '^https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/tree/([^/]+)(?:/(.+))?)?$') {
     $o = $Matches[1]; $r = $Matches[2]; $b = $Matches[3]; $s = $Matches[4]
@@ -186,8 +219,9 @@ function Find-Themes([string]$Url) {
     }
   }
   $seen = @{}
-  $unique = @($items | Where-Object { if ($seen[$_.Id]) { $false } else { $seen[$_.Id] = $true; $true } } | Sort-Object Name)
-  [pscustomobject]@{ Id = (Get-TextHash $u); Title = $title; Kind = $kind; Url = $u; Items = $unique }
+  $order = if ($kind -eq 'Themenseite') { 'Author', 'Name' } else { 'Name' }
+  $unique = @($items | Where-Object { if ($seen[$_.Id]) { $false } else { $seen[$_.Id] = $true; $true } } | Sort-Object $order)
+  [pscustomobject]@{ Id = (Get-TextHash $u); Title = $title; Kind = $kind; Url = $u; Items = $unique; Skipped = $skipped }
 }
 
 # Verstaendlicher Text fuer Netzwerkfehler
@@ -244,7 +278,30 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
 
 # Bringt ein Theme eigene Befehle mit (Segment "command") oder laedt es andere Configs nach ("extends")?
 function Test-ThemeCommands([string]$Text) {
-  $Text -match '\btype["'']?\s*[:=]\s*["'']?command\b' -or $Text -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=]'
+  # Verschleierte Schreibweisen aufloesen ("comm\u0061nd"), sonst liefe so ein Befehl ungefragt
+  $t = [regex]::Replace($Text, '\\(?:u00|x)([0-7][0-9a-fA-F])', { param($x) [string][char][Convert]::ToInt32($x.Groups[1].Value, 16) }) -replace '\\\r?\n\s*', ''
+  # Der letzte Ausdruck: YAML-Umwege wie "type: !!str command" oder "type: *verweis" gelten vorsichtshalber als Befehl
+  $t -match '\btype["'']*\s*[:=]\s*["'']*command\b' -or $t -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=]' -or $t -match '\btype["'']?[ \t]*:[ \t]*[*!&>|]'
+}
+# Was ein Theme ausfuehren oder nachladen wuerde, lesbar fuer die Rueckfrage
+function Get-ThemeCommandText([string]$Text) {
+  $list = [Collections.Generic.List[string]]::new()
+  try {
+    $walk = [Collections.Generic.Stack[object]]::new(); $walk.Push(($Text | ConvertFrom-Json -ErrorAction Stop))
+    while ($walk.Count) {
+      $o = $walk.Pop()
+      if ($o -is [Array]) { foreach ($x in $o) { $walk.Push($x) }; continue }
+      if ($o -isnot [Management.Automation.PSCustomObject]) { continue }
+      if ($o.extends) { $list.Add("extends: $($o.extends)") }
+      if ($o.type -eq 'command') {
+        foreach ($s in $o, $o.properties, $o.options) { if ($s.command -or $s.script) { $list.Add((@(@($s.shell, $s.command) + @($s.args) + @($s.script) | Where-Object { $_ }) -join ' ')) } }
+      }
+      foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [Array] -or $p.Value -is [Management.Automation.PSCustomObject]) { $walk.Push($p.Value) } }
+    }
+  } catch {}
+  # YAML, TOML oder unbekannter Aufbau: die betreffenden Zeilen zeigen
+  if (-not $list.Count) { foreach ($x in [regex]::Matches($Text, '(?m)^.*\b(command|script|shell|extends)\b.*$')) { $list.Add($x.Value.Trim()) } }
+  $list -join "`n"
 }
 function Get-ThemeText([string]$Url) {
   $r = Invoke-WebRequest $Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
@@ -255,7 +312,8 @@ function Get-ThemeText([string]$Url) {
 # Laedt ein Theme neu und verwirft die gespeicherte Vorschau. Die bisherige Fassung bleibt, wenn die neue
 # nicht zu holen ist oder eigene Befehle mitbringt: die wuerden sonst ungefragt im Prompt laufen.
 #   State: gleich, geaendert, neu, fehlt, befehle
-function Update-ThemeFile($Theme) {
+# -KeepPreview: nur die Vorschau geaenderter Themes verwerfen (fuer das taegliche Aktualisieren)
+function Update-ThemeFile($Theme, [switch]$KeepPreview) {
   $res = @{ Id = $Theme.Id; State = 'gleich'; Redraw = $true }
   $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
   $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
@@ -273,7 +331,7 @@ function Update-ThemeFile($Theme) {
   }
   # Themes mit Befehlen behalten ihr Bild: neu zeichnen hiesse, die Befehle auszufuehren
   if ([IO.File]::Exists($file) -and (Test-ThemeCommands ([IO.File]::ReadAllText($file)))) { $res.Redraw = $false }
-  else { foreach ($n in "$($Theme.Id).svg", "$($Theme.Id).card.png", "$($Theme.Id).card.json") { [IO.File]::Delete([IO.Path]::Combine($PreviewDir, $n)) } }
+  elseif (-not $KeepPreview -or $res.State -in 'geaendert', 'neu') { foreach ($n in "$($Theme.Id).svg", "$($Theme.Id).card.png", "$($Theme.Id).card.json") { [IO.File]::Delete([IO.Path]::Combine($PreviewDir, $n)) } }
   $res
 }
 

@@ -12,6 +12,11 @@ if ([IO.File]::Exists("$data\library.json")) {
   $lib = [IO.File]::ReadAllText("$data\library.json") | ConvertFrom-Json
   foreach ($t in $lib.Themes) { if ($t.Removed) { $t.Removed = $false } }
   if ($lib.PSObject.Properties['Deleted']) { $lib.Deleted = @() }
+  # Zwei tote Beispiele anlegen, falls sie in der echten Sammlung schon geloescht sind
+  foreach ($x in @(@('gbsfull', 'deadbeefdeadbeef'), @('gbslean', 'deadbeefdeadbee0'))) {
+    if ($x[0] -in $lib.Themes.Name) { continue }
+    $lib.Themes = @($lib.Themes) + [pscustomobject]@{ Id = $x[1]; Name = $x[0]; Url = "https://raw.githubusercontent.com/zackmuc/powershell-profile/posh-next/gibt-es-nicht-$($x[0]).omp.json"; Author = 'zackmuc'; Src = @('mine'); Fav = $false; Removed = $false }
+  }
   [IO.File]::WriteAllText("$data\library.json", ($lib | ConvertTo-Json -Depth 5))
 }
 $env:POSHNEXT_DATA = $data; $env:POSHNEXT_MASK = '1'

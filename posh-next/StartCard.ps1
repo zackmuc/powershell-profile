@@ -1,4 +1,4 @@
-﻿# StartCard.ps1 - Startkarte in drei Varianten (Zeile, Karte, Dashboard)
+# StartCard.ps1 - Startkarte in drei Varianten (Zeile, Karte, Dashboard)
 # Nutzt nur .NET, damit der Start schnell bleibt. Details zu Pfaden zeigt "poshinfo".
 
 function global:Get-PoshCardData {
@@ -104,6 +104,28 @@ function global:Start-PoshUpdateCheck {
   $i = [Diagnostics.ProcessStartInfo]::new('pwsh'); $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = $PoshNext.Data
   foreach ($a in '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "$($PoshNext.Root)\UpdateCheck.ps1", '-Data', $PoshNext.Data) { $i.ArgumentList.Add($a) }
   [Diagnostics.Process]::Start($i).Dispose()
+}
+
+# Laedt die Themes unsichtbar neu, wenn das letzte Mal aelter als 20 Stunden ist (nach einem Fehlschlag fruehestens nach 1 Stunde)
+function global:Start-PoshThemeUpdate {
+  if (-not $PoshNext.AutoThemes) { return }
+  $try = "$($PoshNext.Data)\themes-versuch.txt"; $now = [DateTime]::Now
+  if ([IO.File]::GetLastWriteTime("$($PoshNext.Data)\themes-update.txt") -gt $now.AddHours(-20) -or [IO.File]::GetLastWriteTime($try) -gt $now.AddHours(-1)) { return }
+  [IO.File]::WriteAllText($try, "$now")
+  $i = [Diagnostics.ProcessStartInfo]::new('pwsh'); $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = $PoshNext.Data
+  foreach ($a in '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "$($PoshNext.Root)\ThemeAutoUpdate.ps1", '-Data', $PoshNext.Data) { $i.ArgumentList.Add($a) }
+  [Diagnostics.Process]::Start($i).Dispose()
+}
+# Eine Zeile nach der Startkarte, einmal je Lauf und nur, wenn es etwas zu sagen gibt
+function global:Get-PoshThemeNotice {
+  $f = "$($PoshNext.Data)\themes-update.txt"; $seen = "$($PoshNext.Data)\themes-gesehen.txt"
+  if (-not [IO.File]::Exists($f) -or [IO.File]::GetLastWriteTimeUtc($seen) -ge [IO.File]::GetLastWriteTimeUtc($f)) { return }
+  [IO.File]::WriteAllText($seen, '')
+  $x = [IO.File]::ReadAllText($f).Split("`t"); if ($x.Count -ne 3) { return }
+  $parts = @(); $n = [int]$x[0]
+  if ($n) { $parts += if ($n -eq 1) { '1 Theme wurde aktualisiert' } else { "$n Themes wurden aktualisiert" } }
+  if ($x[2]) { $parts += "nicht übernommen, weil neu mit eigenen Befehlen: $($x[2])" }
+  if ($parts) { "$([char]27)[38;2;150;156;168m  $([char]0x2191) $($parts -join '; ')$([char]27)[0m`n" }
 }
 
 # Text fuer poshupdate: oben die eigene Shell (auch wenn aktuell), darunter andere Programme

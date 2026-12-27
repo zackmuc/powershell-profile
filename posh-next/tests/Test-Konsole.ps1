@@ -1,6 +1,6 @@
 ﻿# Startet eine echte Konsole mit profile-next.ps1 und protokolliert Zeiten, Bildschirm und Theme-Wechsel.
 # Das gewaehlte Theme des Prototyps wird danach wiederhergestellt.
-$data = "$HOME\.posh-next"; $log = "$data\konsole.txt"; $active = "$data\active.json"
+$data = if ($env:POSHNEXT_DATA) { $env:POSHNEXT_DATA } else { "$HOME\.posh-next" }; $log = "$data\konsole.txt"; $active = "$data\active.json"
 . "$PSScriptRoot\..\ThemeLib.ps1"
 $t2 = New-ThemeItem 'atomic' 'https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/atomic.omp.json' 'J'
 $file2 = Get-ThemeFile $t2

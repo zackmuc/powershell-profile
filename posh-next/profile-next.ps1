@@ -1,4 +1,4 @@
-﻿# profile-next.ps1 - schnelle Startvariante (PROTOTYP, ersetzt das echte Profil NICHT)
+# profile-next.ps1 - schnelle Startvariante (PROTOTYP, ersetzt das echte Profil NICHT)
 # Testen:  pwsh -NoProfile -ExecutionPolicy Bypass -File .\Start-Konsole.ps1
 #
 # Idee: Beim Start passiert nur das Noetigste ueber .NET (keine Cmdlet-Module laden).
@@ -8,12 +8,14 @@
 #  3. Theme-Manager und Reparatur laufen nur noch, wenn du sie aufrufst.
 #  4. Wechselst du im Theme-Manager das Theme, uebernehmen offene Konsolen es
 #     beim naechsten Prompt.
+#  5. Einmal am Tag werden die Themes unsichtbar neu geladen (ThemeAutoUpdate.ps1).
 
 $global:PoshNext = @{
   Data   = $(if ($env:POSHNEXT_DATA) { $env:POSHNEXT_DATA } else { [IO.Path]::Combine($HOME, '.posh-next') })   # Tests nehmen einen eigenen Ordner
   Root   = $PSScriptRoot
   Start  = [Diagnostics.Stopwatch]::GetTimestamp()
   Loaded = $false; Fcb = $false; Stamp = [DateTime]::MinValue; Name = ''; File = ''; LoadMs = 0; Error = ''
+  AutoThemes = $true; NextThemeCheck = [DateTime]::MinValue   # taegliches Aktualisieren der Themes, $false schaltet es ab
 }
 
 function global:mythemes {
@@ -29,6 +31,8 @@ function global:Update-PoshNextTheme {
     if (-not $global:Fcb) { . ([IO.Path]::Combine($PoshNext.Root, 'Fcb.ps1')) }
     Set-FcbEnv
   }
+  # Bleibt die Konsole tagelang offen: hoechstens einmal je Stunde nachsehen, ob die Themes faellig sind
+  if ($PoshNext.Loaded -and [DateTime]::Now -ge $PoshNext.NextThemeCheck) { $PoshNext.NextThemeCheck = [DateTime]::Now.AddHours(1); Start-PoshThemeUpdate }
 }
 function global:Test-PoshNextFcb { $PoshNext.Fcb = [IO.File]::Exists($PoshNext.File) -and [IO.File]::ReadAllText($PoshNext.File).Contains('POSH_FCB') }
 function global:Read-PoshNextTheme {
@@ -93,7 +97,7 @@ if (-not $PoshNext.File) {
 $PoshNext.Card = 'Dashboard'
 . ([IO.Path]::Combine($PSScriptRoot, 'StartCard.ps1'))
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-try { [Console]::Write((Show-PoshCard $PoshNext.Card)) } catch { $PoshNext.Error = "$_" }
+try { [Console]::Write((Show-PoshCard $PoshNext.Card)); [Console]::Write((Get-PoshThemeNotice)) } catch { $PoshNext.Error = "$_" }
 if ($PoshNext.File) {
   # Laedt oh-my-posh, sobald PSReadLine auf Eingaben wartet
   $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Action {
@@ -109,6 +113,7 @@ if ($PoshNext.File) {
         try { [IO.File]::WriteAllText($f, (prompt)) } finally { if ($global:Fcb) { $Fcb.Hide = $false } }
       }
       Start-PoshUpdateCheck
+      Start-PoshThemeUpdate
     } catch { $PoshNext.Error = "$_" }
   }
 }
