@@ -68,6 +68,7 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
     <StackPanel DockPanel.Dock="Bottom"><Button x:Name="BtnAdd" HorizontalContentAlignment="Left" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_addSource}"/></StackPanel></Button>
       <Button x:Name="BtnManage" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_manage}"/></StackPanel></Button>
       <Button x:Name="BtnScan" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_scan}"/></StackPanel></Button>
+      <Button x:Name="BtnUpdate" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left" ToolTip="{DynamicResource t_updateTip}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;" Margin="0,0,10,0"/><TextBlock x:Name="UpdateText" Text="{DynamicResource t_update}"/></StackPanel></Button>
       <Border Height="1" Background="{DynamicResource Control}" Margin="0,12"/><TextBlock Text="{DynamicResource t_active}" FontSize="12" Style="{StaticResource DimText}" Margin="8,0"/><TextBlock x:Name="ActiveName" FontWeight="SemiBold" Margin="8,2,8,0" TextTrimming="CharacterEllipsis"/></StackPanel>
     <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource Nav}" ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
   </DockPanel></Border>
@@ -95,7 +96,7 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
      <ItemsControl x:Name="SrcList" ItemTemplate="{StaticResource SourceRow}" Focusable="False"><ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="430" Focusable="False"><ItemsPresenter/></ScrollViewer></ControlTemplate></ItemsControl.Template></ItemsControl>
      <Grid Margin="0,12,0,0"><Button x:Name="BtnCheckAll" Content="{DynamicResource t_checkAll}" HorizontalAlignment="Left"/><Button x:Name="BtnManageClose" Style="{StaticResource Primary}" Content="{DynamicResource t_done}" HorizontalAlignment="Right"/></Grid>
    </StackPanel></Border></Grid>
-  <Border x:Name="Toast" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,24" CornerRadius="10" Padding="18,11" Background="{DynamicResource Fg}" Visibility="Collapsed"><TextBlock x:Name="ToastText" Foreground="{DynamicResource Bg}"/></Border>
+  <Border x:Name="Toast" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,24" CornerRadius="10" Padding="18,11" Background="{DynamicResource Fg}" Visibility="Collapsed"><TextBlock x:Name="ToastText" Foreground="{DynamicResource Bg}" TextWrapping="Wrap" MaxWidth="760"/></Border>
   <Grid x:Name="Overlay" Grid.ColumnSpan="2" Visibility="Collapsed"><Rectangle Fill="#000000" Opacity="0.6"/>
    <Border Background="{DynamicResource Side}" CornerRadius="16" Width="660" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="28,24"><StackPanel>
      <TextBlock Text="{DynamicResource t_addTitle}" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
@@ -126,6 +127,7 @@ $UiText = @{
   checkAll = 'Alle prüfen', 'Check all'; done = 'Fertig', 'Done'; addTitle = 'Themes hinzufügen', 'Add themes'
   addHelp = 'Gib eine Haupt-URL an, dann werden alle Themes dort gefunden: GitHub-Repo, Ordner, Profil oder Diskussionen, Gist-Sammlung oder Webseite. Ein Link auf ein einzelnes Theme geht auch.', 'Enter a main URL and all themes there are found: GitHub repo, folder, profile or discussions, gist collection or website. A link to a single theme works too.'
   rmTheme = 'Theme entfernen', 'Remove theme'; restore = 'Wiederherstellen', 'Restore'
+  update = 'Themes aktualisieren', 'Update themes'; updateTip = 'Lädt alle Themes neu und zeichnet die Vorschauen', 'Downloads all themes again and redraws the previews'
   find = 'Suchen', 'Search'; none = 'Keine', 'None'; cancel = 'Abbrechen', 'Cancel'; import = 'Übernehmen', 'Add'
 }
 function Set-Texts { foreach ($k in $UiText.Keys) { $win.Resources["t_$k"] = $UiText[$k][[int]($script:Lang -eq 'en')] } }
@@ -316,10 +318,10 @@ function Show-Hero {
   $ui.BtnPurge.Visibility = if ($t.Removed -and 'own' -notin $t.Src) { 'Visible' } else { 'Collapsed' }
   $script:PurgeAsk = ''; $ui.PurgeText.Text = L 'Endgültig löschen' 'Delete permanently'
 }
-function Show-Toast([string]$m) {
+function Show-Toast([string]$m, [int]$Seconds = 4) {
   $ui.ToastText.Text = $m; $ui.Toast.Visibility = 'Visible'
   if (-not $script:toastTimer) { $script:toastTimer = [Windows.Threading.DispatcherTimer]::new(); $script:toastTimer.Interval = '0:0:4'; $script:toastTimer.Add_Tick({ $ui.Toast.Visibility = 'Collapsed'; $script:toastTimer.Stop() }) }
-  $script:toastTimer.Stop(); $script:toastTimer.Start()
+  $script:toastTimer.Stop(); $script:toastTimer.Interval = [TimeSpan]::FromSeconds($Seconds); $script:toastTimer.Start()
 }
 function Update-Active {
   # Ohne eigene Auswahl gilt das Theme des echten Profils (nur lesen)
@@ -366,6 +368,34 @@ function Clear-Theme([string]$Id) {
   Save-Library; Update-Nav; Update-Cards
   if ($ui.Cards.Items.Count) { $ui.Cards.SelectedIndex = [Math]::Max(0, [Math]::Min($at, $ui.Cards.Items.Count - 1)) }
   Show-Toast (L "»$name« ist endgültig gelöscht." "»$name« has been deleted permanently.")
+}
+# Alle Themes neu laden und die Vorschauen neu zeichnen. Entfernte bleiben, wie sie sind.
+function Update-AllThemes {
+  $todo = @($Themes.Values | Where-Object { -not $_.Removed }); if (-not $todo.Count) { return }
+  $script:Upd = @{ Left = $todo.Count; All = $todo.Count; Changed = 0; Gone = 0; Blocked = [Collections.Generic.List[string]]::new() }
+  $ui.BtnUpdate.IsEnabled = $false; $ui.BtnScan.IsEnabled = $false
+  $ui.UpdateText.Text = L "Lädt 0 von $($todo.Count) …" "Loading 0 of $($todo.Count) …"
+  foreach ($t in $todo) {
+    Start-Job2 'try { Update-ThemeFile $a } catch { @{ Id = $a.Id; State = "fehlt"; Redraw = $false } }' @([pscustomobject]@{ Id = $t.Id; Url = $t.Url }, $null) { param($r, $err) Complete-ThemeUpdate $r }
+  }
+}
+function Complete-ThemeUpdate($r) {
+  $u = $script:Upd; $u.Left--
+  # Direkt zuweisen: ueber "if" zurueckgegeben wuerde PowerShell das Theme in seine Felder zerlegen
+  $t = $null; if ($r -and $Themes.Contains($r.Id)) { $t = $Themes[$r.Id] }
+  if ($t) {
+    if ($r.State -in 'geaendert', 'neu') { $u.Changed++ } elseif ($r.State -eq 'fehlt') { $u.Gone++ } elseif ($r.State -eq 'befehle') { $u.Blocked.Add($t.Name) }
+    # Das alte Bild bleibt stehen, bis das neue da ist
+    if ($r.Redraw -and -not $t.Removed) { $t.Loaded = $false; $t.Done = $false; $t.Vector = $null; $t.VectorAsked = $false; Request-Preview $t }
+  }
+  if ($u.Left -gt 0) { $ui.UpdateText.Text = L "Lädt $($u.All - $u.Left) von $($u.All) …" "Loading $($u.All - $u.Left) of $($u.All) …"; return }
+  $ui.UpdateText.SetResourceReference([Windows.Controls.TextBlock]::TextProperty, 't_update')
+  $ui.BtnUpdate.IsEnabled = $true; $ui.BtnScan.IsEnabled = $true
+  $c = $u.Changed; $g = $u.Gone; $b = $u.Blocked.Count
+  $msg = $(if ($c -eq 0) { L "$($u.All) Themes geprüft, keines hat sich geändert." "$($u.All) themes checked, none has changed." } elseif ($c -eq 1) { L "$($u.All) Themes geprüft, 1 hat sich geändert." "$($u.All) themes checked, 1 has changed." } else { L "$($u.All) Themes geprüft, $c haben sich geändert." "$($u.All) themes checked, $c have changed." })
+  if ($g) { $msg += L " $g nicht erreichbar, dort bleibt der bisherige Stand." " $g not reachable, they stay as they were." }
+  if ($b) { $names = ($u.Blocked | Select-Object -First 3) -join ', '; if ($b -gt 3) { $names += ' …' }; $msg += L " Nicht übernommen, weil die neue Fassung eigene Befehle enthält: $names." " Not taken over because the new version runs its own commands: $names." }
+  Show-Toast $msg 9
 }
 function Test-ThemeInTerminal {
   $t = $script:Selected; if (-not $t -or -not $t.File) { return }
@@ -511,6 +541,7 @@ $ui.BtnPurge.Add_Click({
 $ui.BtnApply.Add_Click({ Set-ActiveTheme }); $ui.BtnTry.Add_Click({ Test-ThemeInTerminal })
 $ui.BtnAllow.Add_Click({ if ($script:Selected) { Request-Preview $script:Selected $true; $ui.HeroText.Text = L 'Vorschau wird erzeugt …' 'Creating preview …' } })
 $openAdd = { $ui.Overlay.Visibility = 'Visible'; $ui.SrcInfo.Text = (L 'Beispiel' 'Example') + ': https://github.com/JanDeDobbeleer/oh-my-posh'; $ui.FoundList.ItemsSource = $null; $ui.BtnImport.IsEnabled = $false; [void]$ui.SrcUrl.Focus(); $ui.SrcUrl.SelectAll() }
+$ui.BtnUpdate.Add_Click({ Update-AllThemes })
 $ui.BtnAdd.Add_Click($openAdd); $ui.BtnScan.Add_Click({ Search-AllSources })
 $ui.BtnFind.Add_Click({ Find-Source }); $ui.SrcUrl.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { Find-Source } })
 $ui.BtnImport.Add_Click({ Import-Found }); $ui.BtnCancel.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })

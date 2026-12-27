@@ -159,7 +159,7 @@ function Find-Themes([string]$Url) {
         $k++; $nm = ($post.Title -replace '(?i)\b(my|a|the|new|theme|custom)\b', '' -replace '[^\w .-]', ' ' -replace '\s+', ' ').Trim(' ', '-', '.')
         if (-not $nm) { $nm = "$($post.Author)-theme" }; if ($nm.Length -gt 32) { $nm = $nm.Substring(0, 32).Trim() }; if ($k -gt 1) { $nm += " $k" }
         $it = New-ThemeItem $nm "$($post.Url)#theme-$k.omp.$ext" $post.Author
-        [IO.File]::WriteAllText([IO.Path]::Combine($ThemeDir, "$($it.Id).omp.$ext"), $c); $items.Add($it)
+        $tf = [IO.Path]::Combine($ThemeDir, "$($it.Id).omp.$ext"); if (-not [IO.File]::Exists($tf) -or -not (Test-ThemeCommands $c)) { [IO.File]::WriteAllText($tf, $c) }; $items.Add($it)
       }
       # 4. Nur wenn sonst nichts da ist: verlinktes Repo durchsuchen
       if ($items.Count + $gists.Count -eq $before) {
@@ -242,6 +242,41 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
   $res
 }
 
+# Bringt ein Theme eigene Befehle mit (Segment "command") oder laedt es andere Configs nach ("extends")?
+function Test-ThemeCommands([string]$Text) {
+  $Text -match '\btype["'']?\s*[:=]\s*["'']?command\b' -or $Text -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=]'
+}
+function Get-ThemeText([string]$Url) {
+  $r = Invoke-WebRequest $Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
+  $txt = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
+  if ($txt.TrimStart().StartsWith('<')) { throw (L 'Kein Theme, sondern eine Webseite.' 'Not a theme but a web page.') }
+  $txt
+}
+# Laedt ein Theme neu und verwirft die gespeicherte Vorschau. Die bisherige Fassung bleibt, wenn die neue
+# nicht zu holen ist oder eigene Befehle mitbringt: die wuerden sonst ungefragt im Prompt laufen.
+#   State: gleich, geaendert, neu, fehlt, befehle
+function Update-ThemeFile($Theme) {
+  $res = @{ Id = $Theme.Id; State = 'gleich'; Redraw = $true }
+  $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
+  $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
+  $old = if ([IO.File]::Exists($file)) { [IO.File]::ReadAllText($file) }
+  # Eingefuegter Code aus Diskussionen hat keine eigene Datei im Netz, den holt die Quellensuche
+  if ($Theme.Url -match '^https?://' -and $Theme.Url -notmatch '#theme-\d+\.omp\.') {
+    try {
+      $new = Get-ThemeText $Theme.Url
+      if ($new -notmatch 'blocks|extends') { throw 'kein Theme' }
+      if (($new -replace "`r`n", "`n") -cne ($old -replace "`r`n", "`n")) {
+        if ($null -ne $old -and (Test-ThemeCommands $new)) { $res.State = 'befehle' }
+        else { [IO.File]::WriteAllText("$file.tmp", $new); [IO.File]::Move("$file.tmp", $file, $true); $res.State = if ($null -eq $old) { 'neu' } else { 'geaendert' } }
+      }
+    } catch { $res.State = 'fehlt' }
+  }
+  # Themes mit Befehlen behalten ihr Bild: neu zeichnen hiesse, die Befehle auszufuehren
+  if ([IO.File]::Exists($file) -and (Test-ThemeCommands ([IO.File]::ReadAllText($file)))) { $res.Redraw = $false }
+  else { foreach ($n in "$($Theme.Id).svg", "$($Theme.Id).card.png", "$($Theme.Id).card.json") { [IO.File]::Delete([IO.Path]::Combine($PreviewDir, $n)) } }
+  $res
+}
+
 function Get-ThemeFile($Theme, [switch]$Refresh) {
   $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
   $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
@@ -252,10 +287,7 @@ function Get-ThemeFile($Theme, [switch]$Refresh) {
     return $file
   }
   if ($Refresh -or -not [IO.File]::Exists($file)) {
-    $r = Invoke-WebRequest $Theme.Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
-    $txt = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
-    if ($txt.TrimStart().StartsWith('<')) { throw (L 'Kein Theme, sondern eine Webseite.' 'Not a theme but a web page.') }
-    [IO.File]::WriteAllText($file, $txt)
+    [IO.File]::WriteAllText($file, (Get-ThemeText $Theme.Url))
   }
   $file
 }
@@ -271,7 +303,7 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
     $res.Lines = 1 + [regex]::Matches($txt, '["'']?newline["'']?\s*[:=]\s*true').Count
     $res.Style = if ($txt -match '["'']?style["'']?\s*[:=]\s*["'']?(powerline|diamond)') { 'Powerline' } else { 'Minimal' }
     # Themes koennen Befehle enthalten (Segment "command") oder andere Configs nachladen ("extends").
-    $res.HasCommand = ('command' -in $types) -or ($txt -match '(?m)^\s*["'']?extends["'']?\s*[:=]')
+    $res.HasCommand = ('command' -in $types) -or (Test-ThemeCommands $txt)
     if ($res.HasCommand -and -not $AllowCommands) { $res.Error = L 'Enthält Befehle – Vorschau erst nach Klick' 'Runs commands – preview only after a click'; return $res }
     $svg = [IO.Path]::Combine($PreviewDir, "$($Theme.Id).svg")
     if (-not [IO.File]::Exists($svg)) {

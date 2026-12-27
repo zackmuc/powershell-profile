@@ -87,6 +87,15 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ![Quellen verwalten](screenshots/github/9-quellen.png)
 
+### Themes aktualisieren
+
+**Themes aktualisieren** links unten lädt alle Themes neu und zeichnet die Vorschauen neu, zum Beispiel nach einem oh-my-posh-Update. Das läuft im Hintergrund und kann bei 150 Themes gut eine Minute dauern.
+
+- Ist ein Theme nicht mehr erreichbar, bleibt der bisherige Stand.
+- Enthält eine geänderte Fassung eigene Befehle, wird sie nicht übernommen und in der Meldung genannt. So kommt kein neuer Befehl ungefragt in deinen Prompt.
+- Themes mit Befehlen behalten ihre bisherige Vorschau. Entfernte Themes werden nicht aktualisiert.
+- Code, der direkt in einem Diskussionsbeitrag steht, holt **Nach neuen Themes suchen**.
+
 ### Einzelne Themes entfernen
 
 - Der **Papierkorb** neben dem Herz oder die Taste **Entf** entfernt das gewählte Theme. Das aktive Theme bleibt.
@@ -186,6 +195,7 @@ A prototype that runs next to the regular profile without changing it. All data 
 - **Theme discovery:** enter a GitHub repo, folder, profile, discussions page, gist or website and pick from the themes found. Single theme links still work.
 - **Manage sources:** check whether a source and its themes still exist, or remove it. Favourites and the active theme are kept.
 - **Remove themes:** remove single themes, restore or permanently delete them under *Removed*, or remove all missing ones after a source check.
+- **Update themes:** downloads all themes again and redraws the previews. A changed version that runs its own commands is not taken over.
 - **German or English:** switch the theme manager with DE / EN.
 - **Bayern theme:** `fcb-live` shows the next FC Bayern match and the live score. Works standalone with `Fcb.ps1`.
 - **New UI:** search, filters, favourites, large previews, light and dark mode (`mythemes`).
