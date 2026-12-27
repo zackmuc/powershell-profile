@@ -20,7 +20,11 @@ function script:Find-Button($v, [string]$tag, [string]$id) {
 }
 $script:idle = { $script:Rendering -eq 0 -and $script:ScanLeft -le 0 -and -not @($Checks.Values | Where-Object { $_.State -eq 'laeuft' }).Count }
 $script:Step = 0
-$script:steps = if ($env:POSHNEXT_LAUF -eq '2') { @(
+$script:steps = if ($env:POSHNEXT_LAUF -eq '3') { @(
+    { if (-not (& $idle)) { return $false }
+      Check 'Neustart: gbsfull bleibt geloescht' (-not (ByName 'gbsfull') -and $Deleted.Count -ge 1) "$($Deleted.Count) geloescht"
+      $true }) }
+elseif ($env:POSHNEXT_LAUF -eq '2') { @(
     { if (-not (& $idle)) { return $false }; $win.UpdateLayout()
       $g = ByName 'gbsfull'
       Check 'Neustart: gbsfull bleibt entfernt' ($g.Removed -and -not (InList $g))
@@ -28,8 +32,37 @@ $script:steps = if ($env:POSHNEXT_LAUF -eq '2') { @(
       Set-Language 'en'; $win.UpdateLayout()
       Go 'removed'; Pick $g
       Check 'Englisch: Ansicht und Knopf' ((Row 'removed').Title -eq 'Removed' -and $ui.BtnRestore.Content.Text -eq 'Restore') "$((Row 'removed').Title) / $($ui.BtnRestore.Content.Text)"
+      $script:gid = $g.Id; $nr = (Row 'removed').Count
+      Check 'Knopf zum endgueltigen Loeschen sichtbar' ($ui.BtnPurge.Visibility -eq 'Visible') $ui.PurgeText.Text
+      Click $ui.BtnPurge
+      Check 'Erster Klick fragt nur nach' ($Themes.Contains($gid) -and $ui.PurgeText.Text -eq 'Really delete?') $ui.PurgeText.Text
+      Save-Shot 'entfernen-5-loeschen'
+      $other = $ui.Cards.ItemsSource | Where-Object Id -ne $gid | Select-Object -First 1
+      Pick $Themes[$other.Id]; Pick $g
+      Check 'Anderes Theme waehlen hebt die Rueckfrage auf' ($ui.PurgeText.Text -eq 'Delete permanently')
+      Click $ui.BtnPurge; Click $ui.BtnPurge
+      Check 'Zweiter Klick loescht' (-not $Themes.Contains($gid) -and (Row 'removed').Count -eq $nr - 1) "$nr -> $((Row 'removed').Count)"
+      $j = [IO.File]::ReadAllText($LibFile) | ConvertFrom-Json
+      Check 'Loeschung gespeichert' ($gid -in $j.Deleted -and $gid -notin $j.Themes.Id)
+      Check 'Zwischenspeicher geloescht' (-not [IO.Directory]::GetFiles($ThemeDir, "$gid.omp.*").Count -and -not [IO.File]::Exists("$PreviewDir\$gid.svg"))
       foreach ($t in @($ui.Cards.ItemsSource)) { Restore-Theme $Themes[$t.Id] }
       Check 'Alles zurueckgeholt: Ansicht »Entfernt« verschwindet' (-not (Row 'removed') -and $script:NavId -eq 'all' -and $ui.Cards.Items.Count -eq $Themes.Count) "$($ui.Cards.Items.Count) von $($Themes.Count)"
+      $own = $Themes.Values | Where-Object { 'own' -in $_.Src -and $_.Url -ne $script:ActiveUrl } | Select-Object -First 1
+      if ($own) { [void](Hide-Theme $own.Id); Go 'removed'; Pick $own; Check 'Mitgeliefertes Theme: kein endgueltiges Loeschen' ($ui.BtnPurge.Visibility -eq 'Collapsed'); Restore-Theme $own }
+      # Ein Theme aus einer Quelle mit Adresse endgueltig loeschen: Suchen darf es nicht zurueckbringen
+      $script:src = $Sources.Values | Where-Object Title -eq 'oh-my-posh (offiziell)' | Select-Object -First 1
+      $o = $Themes.Values | Where-Object { $src.Id -in $_.Src -and @($_.Src).Count -eq 1 -and -not $_.Fav -and $_.Url -ne $script:ActiveUrl } | Select-Object -First 1
+      $script:oid = $o.Id; [void](Hide-Theme $oid); Go 'removed'; Pick $o; Click $ui.BtnPurge; Click $ui.BtnPurge
+      Check 'Theme der Quelle geloescht' (-not $Themes.Contains($oid)) $o.Name
+      Search-AllSources; $true }
+    { if (-not (& $idle)) { return $false }
+      Check 'Suchen bringt Geloeschtes nicht zurueck' (-not $Themes.Contains($oid))
+      Click $ui.BtnAdd; $ui.SrcUrl.Text = $src.Url; Click $ui.BtnFind; $true }
+    { if (-not $ui.BtnFind.IsEnabled) { return $false }
+      $row = $ui.FoundList.ItemsSource | Where-Object { $_.Theme.Id -eq $oid }
+      Check 'Trefferliste: als geloescht markiert und nicht angehakt' ($row.Note -eq 'deleted' -and -not $row.Use) "$($row.Note)"
+      $row.Use = $true; Import-Found
+      Check 'Ausdruecklich uebernehmen holt es wieder' ($Themes.Contains($oid) -and -not $Deleted.Contains($oid))
       $true }) }
 else { @(
     { if (-not (& $idle)) { return $false }; $win.UpdateLayout()
@@ -64,7 +97,10 @@ else { @(
       Check 'Knopf ist danach weg' (-not $b -or $b.Visibility -ne 'Visible')
       $Log.Add("       Zeile: $($SrcRows['mine'].CountText), $($SrcRows['mine'].Status)")
       Check 'Zeile zeigt neue Anzahl' ($SrcRows['mine'].CountText -eq "$($mine0 - 1 - $dead.Count) Themes") $SrcRows['mine'].CountText
-      $ui.Manage.Visibility = 'Collapsed'; Go 'removed'; Pick $g; $win.UpdateLayout()
+      $ui.Manage.Visibility = 'Collapsed'; Go 'all'; Go 'removed'; $win.UpdateLayout()
+      Check 'Beim Wechsel auf »Entfernt« steht oben ein entferntes Theme' ($script:Selected.Removed -and $ui.BtnApply.Visibility -eq 'Collapsed') $script:Selected.Name
+      Go 'all'; Check 'Zurueck in »Alle« steht oben kein entferntes' (-not $script:Selected.Removed) $script:Selected.Name
+      Go 'removed'; Pick $g; $win.UpdateLayout()
       Check 'Unter »Entfernt«: nur Wiederherstellen' ($ui.BtnRestore.Visibility -eq 'Visible' -and $ui.BtnApply.Visibility -eq 'Collapsed' -and $ui.BtnRemove.Visibility -eq 'Collapsed')
       $true }
     { if (-not (& $idle)) { return $false }; $win.UpdateLayout(); Save-Shot 'entfernen-4-entfernt'

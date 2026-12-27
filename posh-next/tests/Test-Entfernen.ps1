@@ -7,9 +7,16 @@ $was = if ([IO.File]::Exists("$real\library.json")) { (Get-FileHash "$real\libra
 foreach ($d in 'themes', 'previews') { if ([IO.Directory]::Exists("$real\$d")) { Copy-Item "$real\$d\*" "$data\$d" } }
 foreach ($f in 'library.json', 'active.json') { if ([IO.File]::Exists("$real\$f")) { Copy-Item "$real\$f" $data } }
 [IO.File]::WriteAllText("$data\language.txt", 'de')
+# Der Test beginnt ohne Entferntes, auch wenn in der echten Sammlung schon etwas entfernt ist
+if ([IO.File]::Exists("$data\library.json")) {
+  $lib = [IO.File]::ReadAllText("$data\library.json") | ConvertFrom-Json
+  foreach ($t in $lib.Themes) { if ($t.Removed) { $t.Removed = $false } }
+  if ($lib.PSObject.Properties['Deleted']) { $lib.Deleted = @() }
+  [IO.File]::WriteAllText("$data\library.json", ($lib | ConvertTo-Json -Depth 5))
+}
 $env:POSHNEXT_DATA = $data; $env:POSHNEXT_MASK = '1'
 try {
-  foreach ($lauf in '1', '2') {
+  foreach ($lauf in '1', '2', '3') {
     $env:POSHNEXT_LAUF = $lauf; [IO.File]::Delete("$Out\log$lauf.txt")
     $p = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$PSScriptRoot\..\ThemeManager.ps1`"", '-Shot', "`"$Out`"", '-Mode', $Mode, '-ShotScript', 'tests\Entfernen-Ablauf.ps1'
     if (-not $p.WaitForExit(150000)) { $p.Kill(); "FEHLER Lauf ${lauf}: Zeitlimit" }
