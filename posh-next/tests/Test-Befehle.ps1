@@ -21,6 +21,9 @@ try {
     . "$PSScriptRoot\..\ThemeLib.ps1"
     $ja = @('{"type":"command"}', '{"type":"comm\u0061nd"}', '{"t\u0079pe":"command"}', "type: !!str command", "- &x command`n  type: *x", "type: >-`n  command", 'type: "\x63ommand"', "type = '''command'''", 'type = """command"""')
     $nein = @('{"type":"git","template":"\uf1d3 {{ .HEAD }}"}', '{"type":"text","template":"\ud83d\ude00 command"}', "type: path`nstyle: powerline", 'type = "status"')
+    # Aufrufe in Vorlagen, Adressen mit Platzhaltern, nachgeladene Configs
+    $ja += @('{"template":"{{ cmd \"calc\" }}"}', '{"template":"{{ \u0063md \"calc\" }}"}', '{"template":"{{\ncmd \"calc\"}}"}', '{"template":"{{ \"calc\" | cmd }}"}', 'template = "{{ cmd \"calc\" }}"', '{"template":"{{ readFile \"x\" }}"}', '{"type":"http","options":{"url":"https://x.invalid/?k={{ .Env.TOKEN }}"}}', '{"extends":"https://x.invalid/a.json"}')
+    $nein += @('{"extends": "", "final_space": true}', '{"mapped_shell_names":{"cmd":"CMD"}}', '{"template":"{{ if glob \".git\" }}x{{ end }}"}', '{"url":"https://wakatime.com/api/v1?api_key={{ .Env.KEY }}"}')
     $miss = @($ja | Where-Object { -not (Test-ThemeCommands $_) }); $false_ = @($nein | Where-Object { Test-ThemeCommands $_ })
     if ($miss.Count) { "FEHLER Befehl nicht erkannt: $($miss -join ' | ')" } else { "OK     Alle $($ja.Count) Schreibweisen eines Befehls werden erkannt" }
     if ($false_.Count) { "FEHLER Harmloses als Befehl erkannt: $($false_ -join ' | ')" } else { 'OK     Normale Themes werden nicht als Befehl erkannt' }

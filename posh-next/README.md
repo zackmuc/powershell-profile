@@ -77,6 +77,8 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 ### Quellen prüfen und entfernen
 
+Die Adresse einer Quelle lässt sich kopieren: links mit der Maus über die Zeile fahren und auf das Kopierzeichen klicken, oder in **Quellen verwalten** neben der Adresse.
+
 **Quellen verwalten** zeigt alle Quellen:
 
 - **Prüfen** oder **Alle prüfen** schaut nach, ob es die Quelle und ihre Themes noch gibt und ob dort weitere Themes liegen. Dabei wird nichts übernommen oder entfernt.
@@ -103,7 +105,7 @@ Bei **Quelle hinzufügen** geht auch eine Themen-Seite wie `https://github.com/t
 
 ### Themes mit eigenen Befehlen
 
-Manche Themes führen bei jedem Prompt eigene Befehle aus. Sie sind in der Liste mit **Befehle** gekennzeichnet.
+Manche Themes können mehr als anzeigen: bei jedem Prompt Programme starten (`cmd` in einer Vorlage), Dateien lesen, Angaben vom Rechner an eine Adresse schicken oder eine andere Config nachladen. Sie sind in der Liste mit **Befehle** gekennzeichnet. Die alten Befehls-Segmente (`type: command`) werden ebenfalls gekennzeichnet; oh-my-posh hat sie Ende 2025 entfernt, neuere Versionen führen sie nicht mehr aus.
 
 - **Vorschau**, **Anwenden** und **Im Terminal testen** fragen erst nach und zeigen, was ausgeführt würde. Erst der zweite Klick führt es aus.
 - Auch beim Testen laufen die Befehle wirklich, es gibt keine abgeschottete Probe.

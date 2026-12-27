@@ -276,32 +276,47 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
   $res
 }
 
-# Bringt ein Theme eigene Befehle mit (Segment "command") oder laedt es andere Configs nach ("extends")?
-function Test-ThemeCommands([string]$Text) {
-  # Verschleierte Schreibweisen aufloesen ("comm\u0061nd"), sonst liefe so ein Befehl ungefragt
-  $t = [regex]::Replace($Text, '\\(?:u00|x)([0-7][0-9a-fA-F])', { param($x) [string][char][Convert]::ToInt32($x.Groups[1].Value, 16) }) -replace '\\\r?\n\s*', ''
-  # Der letzte Ausdruck: YAML-Umwege wie "type: !!str command" oder "type: *verweis" gelten vorsichtshalber als Befehl
-  $t -match '\btype["'']*\s*[:=]\s*["'']*command\b' -or $t -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=]' -or $t -match '\btype["'']?[ \t]*:[ \t]*[*!&>|]'
+# Vorlagen ({{ ... }}) koennen auch ohne Befehls-Segment Programme starten ("cmd"), Dateien lesen oder Namen aufloesen
+$TemplateRisk = '(?<![.\w$"''/-])(cmd|readFile|getHostByName)(?=\s*[(|)]|\s+["`$.(]|\s*-?\}\})'
+# Eine Adresse mit Platzhaltern kann Angaben vom Rechner mitschicken (Wakatime braucht das fuer den eigenen Schluessel)
+$UrlRisk = '(?<![.\w$])url["'']?[ \t]*[:=][ \t]*(["'']?(?!https://wakatime\.com/)[^"''\r\n]*\{\{|[>|])'
+
+# Verschleierte Schreibweisen aufloesen ("comm\u0061nd", \" in JSON), sonst liefe so etwas ungefragt
+function Expand-ThemeText([string]$Text) {
+  $t = [regex]::Replace($Text, '\\(?:u00|x|U000000)([0-7][0-9a-fA-F])', { param($x) [string][char][Convert]::ToInt32($x.Groups[1].Value, 16) }) -replace '\\\r?\n\s*', ''
+  [regex]::Replace($t, '\\([\\"''/nrt])', { param($x) if ($x.Groups[1].Value -in 'n', 'r', 't') { ' ' } else { $x.Groups[1].Value } })
 }
-# Was ein Theme ausfuehren oder nachladen wuerde, lesbar fuer die Rueckfrage
+# Bringt ein Theme eigene Befehle mit (Segment "command" oder Aufruf in einer Vorlage), schickt es Daten weg
+# oder laedt es andere Configs nach ("extends")?
+function Test-ThemeCommands([string]$Text) {
+  $t = Expand-ThemeText $Text
+  # Der zweite "type"-Ausdruck: YAML-Umwege wie "type: !!str command" oder "type: *verweis" gelten vorsichtshalber als Befehl
+  $t -match '\btype["'']*\s*[:=]\s*["'']*command\b' -or $t -match '\btype["'']?[ \t]*:[ \t]*[*!&>|]' -or
+  $t -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=](?![ \t]*(""|'''')[ \t]*([,}\r]|$))' -or
+  $t -cmatch $TemplateRisk -or $t -match $UrlRisk
+}
+# Was ein Theme ausfuehren, nachladen oder verschicken wuerde, lesbar fuer die Rueckfrage
 function Get-ThemeCommandText([string]$Text) {
   $list = [Collections.Generic.List[string]]::new()
+  $call = $TemplateRisk + '[^}\r\n]{0,80}'
   try {
     $walk = [Collections.Generic.Stack[object]]::new(); $walk.Push(($Text | ConvertFrom-Json -ErrorAction Stop))
     while ($walk.Count) {
       $o = $walk.Pop()
-      if ($o -is [Array]) { foreach ($x in $o) { $walk.Push($x) }; continue }
+      if ($o -is [string]) { foreach ($x in [regex]::Matches($o, $call)) { $list.Add($x.Value.Trim()) }; continue }
+      if ($o -is [Array]) { foreach ($x in $o) { if ($null -ne $x) { $walk.Push($x) } }; continue }
       if ($o -isnot [Management.Automation.PSCustomObject]) { continue }
       if ($o.extends) { $list.Add("extends: $($o.extends)") }
+      if ("$($o.url)".Contains('{{') -and "$($o.url)" -notmatch '^https://wakatime\.com/') { $list.Add("url: $($o.url)") }
       if ($o.type -eq 'command') {
         foreach ($s in $o, $o.properties, $o.options) { if ($s.command -or $s.script) { $list.Add((@(@($s.shell, $s.command) + @($s.args) + @($s.script) | Where-Object { $_ }) -join ' ')) } }
       }
-      foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [Array] -or $p.Value -is [Management.Automation.PSCustomObject]) { $walk.Push($p.Value) } }
+      foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [string] -or $p.Value -is [Array] -or $p.Value -is [Management.Automation.PSCustomObject]) { $walk.Push($p.Value) } }
     }
   } catch {}
   # YAML, TOML oder unbekannter Aufbau: die betreffenden Zeilen zeigen
-  if (-not $list.Count) { foreach ($x in [regex]::Matches($Text, '(?m)^.*\b(command|script|shell|extends)\b.*$')) { $list.Add($x.Value.Trim()) } }
-  $list -join "`n"
+  if (-not $list.Count) { foreach ($x in (Expand-ThemeText $Text) -split "`n") { if ($x -match '\b(command|script|shell|extends)\b' -or $x -cmatch $TemplateRisk -or $x -match $UrlRisk) { $list.Add($x.Trim()) } } }
+  ($list | Select-Object -Unique) -join "`n"
 }
 function Get-ThemeText([string]$Url) {
   $r = Invoke-WebRequest $Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
@@ -383,7 +398,7 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
 # Fertige Kartenbilder: PNG und Eckdaten je Theme. Damit muss beim naechsten Start kein SVG mehr in
 # PowerShell umgesetzt werden. Beim Schwaerzen ($env:POSHNEXT_MASK) nie benutzen, sonst koennte ein
 # ungeschwaerztes Bild in einem Screenshot landen.
-$CardVersion = 1
+$CardVersion = 2
 function Save-CardImage([string]$Id, $Details, $Pic) {
   if ($env:POSHNEXT_MASK) { return }
   $scale = [Math]::Min(0.78, 84 / $Pic.Height) * 1.5   # anderthalbfach, damit es auch bei 150 % scharf bleibt

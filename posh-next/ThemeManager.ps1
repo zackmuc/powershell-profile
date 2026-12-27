@@ -37,7 +37,7 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
   <Style x:Key="Field" TargetType="TextBox"><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="CaretBrush" Value="{DynamicResource Fg}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
   <Style TargetType="ScrollBar"><Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="10"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Margin="2,0" Background="{DynamicResource Control2}"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="NavItem" TargetType="ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Margin" Value="0,0,0,2"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="b" CornerRadius="8" Padding="10,8" Background="Transparent"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Panel}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Control}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><StackPanel><TextBlock Text="{Binding Head}" Visibility="{Binding HeadVis}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="10,14,0,6"/><Border x:Name="b" CornerRadius="8" Padding="10,8" Background="Transparent"><ContentPresenter/></Border></StackPanel><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Panel}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Control}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="CardItem" TargetType="ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Margin" Value="0,0,14,14"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="b" CornerRadius="12" BorderThickness="2" BorderBrush="Transparent" Background="{DynamicResource Panel}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Control}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <DataTemplate x:Key="Swatch"><Ellipse Width="11" Height="11" Margin="0,0,4,0" Fill="{Binding}" Stroke="{DynamicResource Control2}" StrokeThickness="1"/></DataTemplate>
@@ -49,13 +49,13 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
       <StackPanel><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="210"/><TextBlock Text="{Binding Badge}" Foreground="{DynamicResource AccentText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel>
         <TextBlock Text="{Binding AuthorText}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
       <Button Grid.Column="1" Style="{StaticResource Ghost}" Tag="fav" ToolTip="{DynamicResource t_fav}" VerticalAlignment="Center"><TextBlock Style="{StaticResource Icon}" Text="{Binding Heart}" Foreground="{Binding HeartBrush}"/></Button></Grid></StackPanel></DataTemplate>
-  <DataTemplate x:Key="Nav"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{DynamicResource Dim}"/><TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Url}"/><TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource DimText}" FontSize="12" Margin="8,0,0,0"/></Grid></DataTemplate>
+  <DataTemplate x:Key="Nav"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{DynamicResource Dim}"/><TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"/><TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource DimText}" FontSize="12" Margin="8,0,0,0"/><Button Grid.Column="3" Tag="copy" Padding="4,0" Height="20" Margin="6,0,-4,0" ToolTip="{Binding CopyTip}" AutomationProperties.Name="{DynamicResource t_copyUrl}"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ghost}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True"/><Condition Binding="{Binding CanCopy}" Value="True"/></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible"/></MultiDataTrigger></Style.Triggers></Style></Button.Style><TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE8C8;"/></Button></Grid></DataTemplate>
   <DataTemplate x:Key="Found"><CheckBox IsChecked="{Binding Use, Mode=TwoWay}" Foreground="{DynamicResource Fg}" Margin="4,5" VerticalContentAlignment="Center"><StackPanel Orientation="Horizontal" Margin="4,0,0,0"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Note}" Foreground="{DynamicResource Dim}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></CheckBox></DataTemplate>
   <DataTemplate x:Key="SourceRow"><Border CornerRadius="10" Background="{DynamicResource Bg}" Padding="14,12" Margin="0,0,8,8"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{DynamicResource Dim}" VerticalAlignment="Top" Margin="0,3,0,0"/>
     <StackPanel Grid.Column="1" Margin="0,0,12,0">
       <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="330"/><TextBlock Text="{Binding CountText}" Style="{StaticResource DimText}" FontSize="12" Margin="10,1,0,0"/></StackPanel>
-      <TextBlock Text="{Binding Url}" ToolTip="{Binding Url}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+      <DockPanel Margin="0,2,0,0"><Button DockPanel.Dock="Right" Tag="copy" Style="{StaticResource Ghost}" Padding="6,1" Margin="6,0,0,0" ToolTip="{DynamicResource t_copyUrl}" AutomationProperties.Name="{DynamicResource t_copyUrl}" Visibility="{Binding CopyVis}"><TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE8C8;"/></Button><TextBlock Text="{Binding Url}" ToolTip="{Binding Url}" FontSize="12" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel>
       <StackPanel Visibility="{Binding StatusVis}" Margin="0,8,0,0"><DockPanel><TextBlock Style="{StaticResource Icon}" FontSize="13" Text="{Binding StatusIcon}" Foreground="{Binding StatusBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/><TextBlock Text="{Binding Status}" ToolTip="{Binding Tip}" FontSize="13" TextWrapping="Wrap"/></DockPanel><Button Tag="gone" Content="{Binding GoneText}" Visibility="{Binding GoneVis}" Padding="12,6" Margin="0,8,0,0" HorizontalAlignment="Left"/></StackPanel>
       <TextBlock Text="{Binding AskText}" Visibility="{Binding AskVis}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel>
     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding BtnVis}"><Button Tag="check" Content="{DynamicResource t_check}" Padding="12,6" IsEnabled="{Binding Idle}"/><Button Tag="rm" Style="{StaticResource Ghost}" ToolTip="{DynamicResource t_rmSource}" AutomationProperties.Name="{DynamicResource t_rmSource}" Margin="4,0,0,0" Visibility="{Binding RmVis}"><TextBlock Style="{StaticResource Icon}" Text="&#xE74D;"/></Button></StackPanel>
@@ -118,7 +118,7 @@ foreach ($n in $xaml.SelectNodes("//*[@*[local-name()='Name' and namespace-uri()
 # ---------------------------------------------------------------- Sprache
 # Feste Texte der Oberflaeche: Deutsch, Englisch
 $UiText = @{
-  fav = 'Favorit', 'Favorite'; check = 'Prüfen', 'Check'; rmSource = 'Quelle entfernen', 'Remove source'; keep = 'Behalten', 'Keep'; remove = 'Entfernen', 'Remove'
+  fav = 'Favorit', 'Favorite'; check = 'Prüfen', 'Check'; rmSource = 'Quelle entfernen', 'Remove source'; copyUrl = 'Adresse kopieren', 'Copy address'; keep = 'Behalten', 'Keep'; remove = 'Entfernen', 'Remove'
   addSource = 'Quelle hinzufügen', 'Add source'; manage = 'Quellen verwalten', 'Manage sources'; scan = 'Nach neuen Themes suchen', 'Look for new themes'; active = 'Aktives Theme', 'Active theme'
   search = 'Name, Autor oder Segment suchen, z. B. git', 'Search name, author or segment, e.g. git'; allow = 'Trotzdem Vorschau erzeugen', 'Create preview anyway'
   tryTip = 'Öffnet ein neues Fenster mit diesem Theme', 'Opens a new window with this theme'; try = 'Im Terminal testen', 'Try in terminal'; apply = 'Anwenden', 'Apply'
@@ -135,6 +135,21 @@ function Set-Texts { foreach ($k in $UiText.Keys) { $win.Resources["t_$k"] = $Ui
 function Get-SourceTitle($s) {
   if ($script:Lang -ne 'en') { return $s.Title }
   switch ($s.Id) { 'mine' { 'My collection' } 'own' { 'Own themes' } default { $s.Title -replace ' \(offiziell\)$', ' (official)' -replace '^Diskussionen \(', 'Discussions (' } }
+}
+# Links ist wenig Platz: heisst ein Projekt nur "oh-my-posh-themes", sagt erst der Besitzer, welches es ist
+function Get-NavTitle($s) {
+  if ($s.Kind -eq 'Themenseite') { return (L 'GitHub-Themenseite' 'GitHub topic page') }
+  if ($s.Url -match '^https://github\.com/([^/]+)/(?:((my[-_])?(oh[-_]?my[-_]?)?posh[-_]?)?themes?|dotfiles)(/|$)') {
+    $owner = $Matches[1]
+    if (@($Sources.Values | Where-Object { $_.Url -like "https://github.com/$owner/*" }).Count -eq 1) { return $owner }
+  }
+  Get-SourceTitle $s
+}
+function Copy-Text([string]$Text) { [Windows.Clipboard]::SetText($Text) }
+function Copy-SourceUrl([string]$Url) {
+  if (-not $Url) { return }
+  try { Copy-Text $Url; Show-Toast (L 'Adresse kopiert.' 'Address copied.') }
+  catch { Show-Toast (L 'Kopieren ging nicht, die Zwischenablage ist gerade belegt.' 'Could not copy, the clipboard is busy.') }
 }
 function Get-KindName([string]$Kind) {
   if ($script:Lang -ne 'en') { return $Kind }
@@ -283,8 +298,11 @@ function Update-Nav {
   $rows = @(
     [pscustomobject]@{ Id = 'all'; Icon = [string][char]0xE80A; Title = (L 'Alle Themes' 'All themes'); Count = $all.Count; Url = $null }
     [pscustomobject]@{ Id = 'fav'; Icon = [string][char]0xEB51; Title = (L 'Favoriten' 'Favorites'); Count = @($all | Where-Object Fav).Count; Url = $null }
-    foreach ($s in $Sources.Values) { $id = $s.Id; [pscustomobject]@{ Id = $id; Icon = Get-KindIcon $s.Kind; Title = Get-SourceTitle $s; Count = @($all | Where-Object { $id -in $_.Src }).Count; Url = $s.Url } }
+    foreach ($s in $Sources.Values) { $id = $s.Id; [pscustomobject]@{ Id = $id; Icon = Get-KindIcon $s.Kind; Title = Get-NavTitle $s; Count = @($all | Where-Object { $id -in $_.Src }).Count; Url = $s.Url; Tip = if ($s.Url) { "$(Get-SourceTitle $s)`n$($s.Url)" }; CanCopy = "$($s.Url)" -match '^https?://'; CopyTip = "$(L 'Adresse kopieren' 'Copy address')`n$($s.Url)" } }
     if ($gone) { [pscustomobject]@{ Id = 'removed'; Icon = [string][char]0xE74D; Title = (L 'Entfernt' 'Removed'); Count = $gone; Url = $null } })
+  # Ueber den Quellen mit Adresse steht eine Ueberschrift
+  $first = $rows | Where-Object Url | Select-Object -First 1
+  foreach ($row in $rows) { $row | Add-Member Head $(if ($row -eq $first) { L 'QUELLEN' 'SOURCES' }) ; $row | Add-Member HeadVis $(if ($row -eq $first) { 'Visible' } else { 'Collapsed' }) }
   $ui.Nav.ItemsSource = $rows
   $ui.Nav.SelectedItem = $rows | Where-Object Id -eq $script:NavId | Select-Object -First 1
   $script:NavBusy = $false
@@ -314,7 +332,7 @@ function Show-Hero {
   $ui.HeroImg.Source = if ($t.Vector) { $t.Vector } else { $t.Image }; $ui.Stage.Background = $t.TermBg
   if ($t.Image -and -not $t.Vector) { Request-Vector $t }
   $ui.HeroNote.Visibility = if ($t.Image) { 'Collapsed' } else { 'Visible' }
-  $ui.HeroText.Text = if ($t.HasCommand) { L 'Dieses Theme führt eigene Befehle aus. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' 'This theme runs its own commands. Only create the preview if you trust the source.' } else { $t.Status }
+  $ui.HeroText.Text = if ($t.HasCommand) { L 'Dieses Theme kann Befehle ausführen, Dateien lesen oder Daten verschicken. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' 'This theme can run commands, read files or send data. Only create the preview if you trust the source.' } else { $t.Status }
   $ui.BtnAllow.Visibility = if ($t.HasCommand -and -not $t.Image) { 'Visible' } else { 'Collapsed' }
   $ui.HeroColors.ItemsSource = @($t.Colors | ForEach-Object { New-Brush $_ })
   $ui.HeroSegs.Text = if ($t.Segments) { (L 'Kann anzeigen: ' 'Can show: ') + ($t.Segments -join ', ') } else { '' }
@@ -522,6 +540,7 @@ function Show-Manage {
     $e = [Dynamic.ExpandoObject]::new(); $e.Id = $s.Id; $e.Title = Get-SourceTitle $s; $e.Icon = Get-KindIcon $s.Kind
     $e.Url = if ($s.Url) { $s.Url } elseif ($s.Id -eq 'own') { L 'Mit dem Theme-Manager mitgeliefert, bleibt immer erhalten' 'Comes with the theme manager, always kept' } else { L 'Aus deinem bisherigen Profil übernommen, bleibt immer erhalten' 'Taken from your previous profile, always kept' }
     $e.RmVis = if ($s.Id -in 'mine', 'own') { 'Hidden' } else { 'Visible' }; $e.AskText = ''
+    $e.CopyVis = if ("$($s.Url)" -match '^https?://') { 'Visible' } else { 'Collapsed' }
     $SrcRows[$s.Id] = $e; Update-SourceRow $s.Id; $list.Add($e.PSObject.BaseObject)
   }
   $ui.SrcList.ItemsSource = $list; $ui.Manage.Visibility = 'Visible'; [void]$ui.BtnManageClose.Focus()
@@ -555,12 +574,14 @@ $ui.BtnCheckAll.Add_Click({ foreach ($id in @($Sources.Keys)) { Start-SourceChec
 $ui.SrcList.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e)
     $id = $e.OriginalSource.DataContext.Id; if (-not $id) { return }
     switch ($e.OriginalSource.Tag) {
+      'copy' { Copy-SourceUrl $Sources[$id].Url }
       'check' { Start-SourceCheck $id }
       'rm' { $old = $script:AskId; $script:AskId = $id; if ($old) { Update-SourceRow $old }; Update-SourceRow $id }
       'no' { $script:AskId = ''; Update-SourceRow $id }
       'yes' { Remove-Source $id }
       'gone' { $k = Hide-Theme @(Get-DeadThemes $id); if ($k) { $Checks[$id] = @{ State = 'ok'; Text = $(if ($k -eq 1) { L '1 fehlendes Theme entfernt.' '1 missing theme removed.' } else { L "$k fehlende Themes entfernt." "$k missing themes removed." }) }; foreach ($x in @($SrcRows.Keys)) { Update-SourceRow $x } } }
     } })
+$ui.Nav.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] { param($s, $e) if ($e.OriginalSource.Tag -eq 'copy') { Copy-SourceUrl $e.OriginalSource.DataContext.Url } })
 $ui.Nav.Add_SelectionChanged({ if (-not $script:NavBusy -and $ui.Nav.SelectedItem) { $script:NavId = $ui.Nav.SelectedItem.Id; Update-Cards
       # Oben darf in "Entfernt" kein anderes Theme stehen bleiben, und ausserhalb kein entferntes
       if ($ui.Cards.SelectedIndex -lt 0 -and $ui.Cards.Items.Count -and ($script:NavId -eq 'removed' -or $script:Selected.Removed)) { $ui.Cards.SelectedIndex = 0 } } })

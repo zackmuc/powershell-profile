@@ -31,7 +31,10 @@ elseif ($env:POSHNEXT_LAUF -eq '3') { @(
       Check 'Aktives Theme ohne Quelle bleibt trotzdem' (@($Themes.Values | Where-Object Name -eq 'night-owl').Count -eq 1); $true }) }
 else { @(
     { if (-not (& $idle)) { return $false }; $script:before = [IO.File]::ReadAllText($LibFile); $script:total = $Themes.Count
-      Click $ui.BtnManage; Check 'Fenster offen, eine Zeile je Quelle' ($ui.Manage.Visibility -eq 'Visible' -and $ui.SrcList.Items.Count -eq $Sources.Count) $ui.SrcList.Items.Count; $true }
+      $script:copied = ''; function script:Copy-Text($t) { $script:copied = $t }
+      $win.UpdateLayout(); Click (Find-Button $ui.Nav 'off' 'copy'); Check 'Adresse links kopierbar' ($script:copied -eq $Sources['off'].Url) $script:copied
+      Click $ui.BtnManage; Check 'Fenster offen, eine Zeile je Quelle' ($ui.Manage.Visibility -eq 'Visible' -and $ui.SrcList.Items.Count -eq $Sources.Count) $ui.SrcList.Items.Count
+      $script:copied = ''; $win.UpdateLayout(); Click (Find-Button $ui.SrcList 'off' 'copy'); Check 'Adresse in der Verwaltung kopierbar' ($script:copied -eq $Sources['off'].Url) $script:copied; $true }
     { Check 'Meine Sammlung hat keinen Entfernen-Knopf' ((Find-Button $ui.SrcList 'mine' 'rm').Visibility -ne 'Visible')
       Click $ui.BtnCheckAll; Check 'Waehrend der Pruefung gesperrt' (-not $ui.BtnCheckAll.IsEnabled -and -not (Find-Button $ui.SrcList 'off' 'check').IsEnabled); $true }
     { if (-not (& $idle)) { return $false }

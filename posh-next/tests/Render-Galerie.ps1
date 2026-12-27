@@ -1,4 +1,4 @@
-﻿# Baut aus den Screenshots beschriftete Hochformat-Bilder fuers Handy (screenshots\handy).
+# Baut aus den Screenshots beschriftete Hochformat-Bilder fuers Handy (screenshots\handy).
 param([string]$OldCard = '', [string]$Src = "$PSScriptRoot\..\screenshots", [string]$Dst = '')
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 $src = [IO.Path]::GetFullPath($Src); if (-not $Dst) { $Dst = "$src\handy" }; [void][IO.Directory]::CreateDirectory($dst)
@@ -46,14 +46,14 @@ New-Page '1-uebersicht' @(
   @{ I = "$src\1-uebersicht.png"; C = 426, 590, 1110, 760 })
 New-Page '2-suche' @(
   @{ T = '2. Suche' }
-  @{ D = 'Die Suche findet Name, Autor oder Inhalt. Hier: alle 48 Themes, die Python anzeigen können. Die Knöpfe darunter filtern nach Stil und Zeilenzahl.' }
+  @{ D = 'Die Suche findet Name, Autor oder Inhalt. Hier: alle Themes, die Python anzeigen können. Die Knöpfe darunter filtern nach Stil und Zeilenzahl.' }
   @{ I = "$src\2-suche.png" }
   @{ L = 'Das gewählte Theme aus der Nähe' }
   @{ D = 'Name, Autor und Farben auf einen Blick. »Im Terminal testen« öffnet ein eigenes Fenster, »Anwenden« stellt das Theme ein.' }
   @{ I = "$src\2-suche.png"; C = 410, 0, 1130, 530 })
 New-Page '3-favoriten' @(
   @{ T = '3. Favoriten' }
-  @{ D = 'Deine Lieblinge an einem Ort. In der Mitte dein eigenes fcb-Theme. Die drei Favoriten sind nur Beispiele für das Bild.' }
+  @{ D = 'Deine Lieblinge an einem Ort. Die zwei Favoriten sind nur Beispiele für das Bild.' }
   @{ I = "$src\3-favoriten.png"; C = 0, 0, 2160, 860 }
   @{ L = 'Aus der Nähe' }
   @{ I = "$src\3-favoriten.png"; C = 426, 526, 1130, 250 })
@@ -90,9 +90,9 @@ New-Page '8-poshupdate' @(
   @{ T = '8. Der Befehl poshupdate' }
   @{ D = 'Oben steht deine Shell, auch wenn alles aktuell ist. Darunter kommen andere Programme mit dem Befehl zum Kopieren.' }
   @{ L = 'Im Terminal Canary' }
-  @{ I = "$src\start-poshupdate-canary.png"; C = 0, 0, 1700, 590 }
+  @{ I = "$src\start-poshupdate-canary.png"; C = 0, 0, 1700, 540 }
   @{ L = 'Im Intelligent Terminal' }
-  @{ I = "$src\start-poshupdate-intelligent.png"; C = 0, 0, 1700, 550 })
+  @{ I = "$src\start-poshupdate-intelligent.png"; C = 0, 0, 1700, 540 })
 New-Page '9-quellen' @(
   @{ T = '9. Quellen prüfen und entfernen' }
   @{ D = 'Unter »Quellen verwalten« siehst du alle Quellen. »Prüfen« schaut nach, ob es sie und ihre Themes noch gibt, und ändert nichts.' }
