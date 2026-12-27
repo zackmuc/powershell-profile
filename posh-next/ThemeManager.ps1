@@ -47,8 +47,8 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
       <TextBlock Text="{Binding Status}" Foreground="#9AA0AA" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,14,0" TextWrapping="Wrap" TextAlignment="Center"/></Grid></Border>
     <Grid Margin="6,10,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="210"/><TextBlock Text="{Binding Badge}" Foreground="{DynamicResource AccentText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel>
-        <TextBlock Text="{Binding Author}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
-      <Button Grid.Column="1" Style="{StaticResource Ghost}" Tag="fav" ToolTip="Favorit" VerticalAlignment="Center"><TextBlock Style="{StaticResource Icon}" Text="{Binding Heart}" Foreground="{Binding HeartBrush}"/></Button></Grid></StackPanel></DataTemplate>
+        <TextBlock Text="{Binding AuthorText}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+      <Button Grid.Column="1" Style="{StaticResource Ghost}" Tag="fav" ToolTip="{DynamicResource t_fav}" VerticalAlignment="Center"><TextBlock Style="{StaticResource Icon}" Text="{Binding Heart}" Foreground="{Binding HeartBrush}"/></Button></Grid></StackPanel></DataTemplate>
   <DataTemplate x:Key="Nav"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" Foreground="{DynamicResource Dim}"/><TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Url}"/><TextBlock Grid.Column="2" Text="{Binding Count}" Style="{StaticResource DimText}" FontSize="12" Margin="8,0,0,0"/></Grid></DataTemplate>
   <DataTemplate x:Key="Found"><CheckBox IsChecked="{Binding Use, Mode=TwoWay}" Foreground="{DynamicResource Fg}" Margin="4,5" VerticalContentAlignment="Center"><StackPanel Orientation="Horizontal" Margin="4,0,0,0"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Note}" Foreground="{DynamicResource Dim}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/></StackPanel></CheckBox></DataTemplate>
   <DataTemplate x:Key="SourceRow"><Border CornerRadius="10" Background="{DynamicResource Bg}" Padding="14,12" Margin="0,0,8,8"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -58,52 +58,52 @@ if (-not [IO.Directory]::Exists("$DemoDir\.git")) { try { git init -q -b main $D
       <TextBlock Text="{Binding Url}" ToolTip="{Binding Url}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
       <StackPanel Visibility="{Binding StatusVis}" Margin="0,8,0,0"><DockPanel><TextBlock Style="{StaticResource Icon}" FontSize="13" Text="{Binding StatusIcon}" Foreground="{Binding StatusBrush}" VerticalAlignment="Top" Margin="0,3,8,0"/><TextBlock Text="{Binding Status}" ToolTip="{Binding Tip}" FontSize="13" TextWrapping="Wrap"/></DockPanel></StackPanel>
       <TextBlock Text="{Binding AskText}" Visibility="{Binding AskVis}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel>
-    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding BtnVis}"><Button Tag="check" Content="Prüfen" Padding="12,6" IsEnabled="{Binding Idle}"/><Button Tag="rm" Style="{StaticResource Ghost}" ToolTip="Quelle entfernen" AutomationProperties.Name="Quelle entfernen" Margin="4,0,0,0" Visibility="{Binding RmVis}"><TextBlock Style="{StaticResource Icon}" Text="&#xE74D;"/></Button></StackPanel>
-    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding AskVis}"><Button Tag="no" Content="Behalten" Padding="12,6" Margin="0,0,6,0"/><Button Tag="yes" Style="{StaticResource Primary}" Content="Entfernen" Padding="12,6"/></StackPanel></Grid></Border></DataTemplate>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding BtnVis}"><Button Tag="check" Content="{DynamicResource t_check}" Padding="12,6" IsEnabled="{Binding Idle}"/><Button Tag="rm" Style="{StaticResource Ghost}" ToolTip="{DynamicResource t_rmSource}" AutomationProperties.Name="{DynamicResource t_rmSource}" Margin="4,0,0,0" Visibility="{Binding RmVis}"><TextBlock Style="{StaticResource Icon}" Text="&#xE74D;"/></Button></StackPanel>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding AskVis}"><Button Tag="no" Content="{DynamicResource t_keep}" Padding="12,6" Margin="0,0,6,0"/><Button Tag="yes" Style="{StaticResource Primary}" Content="{DynamicResource t_remove}" Padding="12,6"/></StackPanel></Grid></Border></DataTemplate>
  </Window.Resources>
  <Grid x:Name="Root" Background="{DynamicResource Bg}">
   <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition/></Grid.ColumnDefinitions>
   <Border Background="{DynamicResource Side}"><DockPanel Margin="14,12,14,14" LastChildFill="True">
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,2,0,20"><Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource Accent}"><TextBlock Text="❯" Foreground="{DynamicResource OnAccent}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="Posh Themes" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
-    <StackPanel DockPanel.Dock="Bottom"><Button x:Name="BtnAdd" HorizontalContentAlignment="Left" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Margin="0,0,10,0"/><TextBlock Text="Quelle hinzufügen"/></StackPanel></Button>
-      <Button x:Name="BtnManage" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,10,0"/><TextBlock Text="Quellen verwalten"/></StackPanel></Button>
-      <Button x:Name="BtnScan" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,10,0"/><TextBlock Text="Nach neuen Themes suchen"/></StackPanel></Button>
-      <Border Height="1" Background="{DynamicResource Control}" Margin="0,12"/><TextBlock Text="Aktives Theme" FontSize="12" Style="{StaticResource DimText}" Margin="8,0"/><TextBlock x:Name="ActiveName" FontWeight="SemiBold" Margin="8,2,8,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+    <StackPanel DockPanel.Dock="Bottom"><Button x:Name="BtnAdd" HorizontalContentAlignment="Left" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_addSource}"/></StackPanel></Button>
+      <Button x:Name="BtnManage" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_manage}"/></StackPanel></Button>
+      <Button x:Name="BtnScan" Style="{StaticResource Ghost}" Padding="14,8" HorizontalContentAlignment="Left"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource t_scan}"/></StackPanel></Button>
+      <Border Height="1" Background="{DynamicResource Control}" Margin="0,12"/><TextBlock Text="{DynamicResource t_active}" FontSize="12" Style="{StaticResource DimText}" Margin="8,0"/><TextBlock x:Name="ActiveName" FontWeight="SemiBold" Margin="8,2,8,0" TextTrimming="CharacterEllipsis"/></StackPanel>
     <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource Nav}" ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
   </DockPanel></Border>
   <Grid Grid.Column="1" Margin="28,8,14,0"><Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-    <Border Background="{DynamicResource Panel}" CornerRadius="8" Width="400" Height="36" HorizontalAlignment="Left" shell:WindowChrome.IsHitTestVisibleInChrome="True"><Grid><TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{DynamicResource Dim}" Margin="12,0,0,0" HorizontalAlignment="Left"/><TextBlock x:Name="SearchHint" Text="Name, Autor oder Segment suchen, z. B. git" Style="{StaticResource DimText}" Margin="40,0,0,0" IsHitTestVisible="False"/><TextBox x:Name="Search" Style="{StaticResource Field}" Margin="37,0,10,0"/></Grid></Border>
+    <Border Background="{DynamicResource Panel}" CornerRadius="8" Width="400" Height="36" HorizontalAlignment="Left" shell:WindowChrome.IsHitTestVisibleInChrome="True"><Grid><TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{DynamicResource Dim}" Margin="12,0,0,0" HorizontalAlignment="Left"/><TextBlock x:Name="SearchHint" Text="{DynamicResource t_search}" Style="{StaticResource DimText}" Margin="40,0,0,0" IsHitTestVisible="False"/><TextBox x:Name="Search" Style="{StaticResource Field}" Margin="37,0,10,0"/></Grid></Border>
     <Grid Grid.Row="1" Margin="0,14,14,0" x:Name="Hero"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <Border x:Name="Stage" CornerRadius="12" Background="#151515" Padding="26,0" Height="150"><Grid>
         <Viewbox x:Name="HeroBox" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" MaxHeight="112"><Image x:Name="HeroImg" Stretch="None"/></Viewbox>
-        <StackPanel x:Name="HeroNote" VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock x:Name="HeroText" Foreground="#B9BEC8" HorizontalAlignment="Center" TextWrapping="Wrap"/><Button x:Name="BtnAllow" Content="Trotzdem Vorschau erzeugen" Margin="0,12,0,0" HorizontalAlignment="Center"/></StackPanel></Grid></Border>
+        <StackPanel x:Name="HeroNote" VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock x:Name="HeroText" Foreground="#B9BEC8" HorizontalAlignment="Center" TextWrapping="Wrap"/><Button x:Name="BtnAllow" Content="{DynamicResource t_allow}" Margin="0,12,0,0" HorizontalAlignment="Center"/></StackPanel></Grid></Border>
       <Grid Grid.Row="1" Margin="0,16,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel><StackPanel Orientation="Horizontal"><TextBlock x:Name="HeroName" FontSize="26" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/><TextBlock x:Name="HeroAuthor" Style="{StaticResource DimText}" Margin="12,8,0,0"/><ItemsControl x:Name="HeroColors" ItemTemplate="{StaticResource Swatch}" Margin="16,9,0,0" VerticalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></StackPanel>
           <TextBlock x:Name="HeroSegs" Style="{StaticResource DimText}" Margin="0,4,20,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"/></StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BtnFav" Style="{StaticResource Ghost}" ToolTip="Favorit" Padding="10,8" Margin="0,0,4,0"><TextBlock x:Name="FavIcon" Style="{StaticResource Icon}" FontSize="18"/></Button><Button x:Name="BtnTry" Margin="0,0,8,0" ToolTip="Öffnet ein neues Fenster mit diesem Theme"><TextBlock Text="Im Terminal testen"/></Button><Button x:Name="BtnApply" Style="{StaticResource Primary}" Padding="22,8"><TextBlock Text="Anwenden"/></Button></StackPanel></Grid></Grid>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="BtnFav" Style="{StaticResource Ghost}" ToolTip="{DynamicResource t_fav}" Padding="10,8" Margin="0,0,4,0"><TextBlock x:Name="FavIcon" Style="{StaticResource Icon}" FontSize="18"/></Button><Button x:Name="BtnTry" Margin="0,0,8,0" ToolTip="{DynamicResource t_tryTip}"><TextBlock Text="{DynamicResource t_try}"/></Button><Button x:Name="BtnApply" Style="{StaticResource Primary}" Padding="22,8"><TextBlock Text="{DynamicResource t_apply}"/></Button></StackPanel></Grid></Grid>
     <Grid Grid.Row="2" Margin="0,22,14,12"><StackPanel x:Name="Chips" Orientation="Horizontal" Margin="-12,0,0,0">
-        <RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Alle" Tag="" IsChecked="True" Margin="12,0,6,0"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Powerline" Tag="Powerline"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Minimal" Tag="Minimal"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Einzeilig" Tag="1"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Mehrzeilig" Tag="2"/></StackPanel>
+        <RadioButton Style="{StaticResource Chip}" GroupName="f" Content="{DynamicResource t_all}" Tag="" IsChecked="True" Margin="12,0,6,0"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Powerline" Tag="Powerline"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="Minimal" Tag="Minimal"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="{DynamicResource t_oneLine}" Tag="1"/><RadioButton Style="{StaticResource Chip}" GroupName="f" Content="{DynamicResource t_multiLine}" Tag="2"/></StackPanel>
       <TextBlock x:Name="Info" Style="{StaticResource DimText}" HorizontalAlignment="Right"/></Grid>
     <ListBox x:Name="Cards" Grid.Row="3" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource Card}" ItemContainerStyle="{StaticResource CardItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"><ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" VerticalAlignment="Top"/></ItemsPanelTemplate></ListBox.ItemsPanel></ListBox>
     <StackPanel x:Name="Empty" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed"><TextBlock x:Name="EmptyText" Style="{StaticResource DimText}" HorizontalAlignment="Center"/></StackPanel>
   </Grid>
-  <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="34"><Button x:Name="BtnMode" Style="{StaticResource Caption}" Content="&#xE706;" ToolTip="Hell/Dunkel"/><Button x:Name="CapMin" Style="{StaticResource Caption}" Content="&#xE921;"/><Button x:Name="CapMax" Style="{StaticResource Caption}" Content="&#xE922;"/><Button x:Name="CapClose" Style="{StaticResource Caption}" Content="&#xE8BB;"/></StackPanel>
+  <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="34"><RadioButton x:Name="LangDe" Style="{StaticResource Chip}" GroupName="lang" Content="DE" ToolTip="Deutsch" Margin="0,4,0,0" FontSize="12" Focusable="False" shell:WindowChrome.IsHitTestVisibleInChrome="True"/><RadioButton x:Name="LangEn" Style="{StaticResource Chip}" GroupName="lang" Content="EN" ToolTip="English" Margin="0,4,10,0" FontSize="12" Focusable="False" shell:WindowChrome.IsHitTestVisibleInChrome="True"/><Button x:Name="BtnMode" Style="{StaticResource Caption}" Content="&#xE706;" ToolTip="{DynamicResource t_mode}"/><Button x:Name="CapMin" Style="{StaticResource Caption}" Content="&#xE921;"/><Button x:Name="CapMax" Style="{StaticResource Caption}" Content="&#xE922;"/><Button x:Name="CapClose" Style="{StaticResource Caption}" Content="&#xE8BB;"/></StackPanel>
   <Grid x:Name="Manage" Grid.ColumnSpan="2" Visibility="Collapsed"><Rectangle Fill="#000000" Opacity="0.6"/>
    <Border Background="{DynamicResource Side}" CornerRadius="16" Width="760" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="28,24"><StackPanel>
-     <TextBlock Text="Quellen verwalten" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-     <TextBlock Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,6,0,16" Text="»Prüfen« schaut nach, ob es die Quelle und ihre Themes noch gibt, und ändert nichts. Beim Entfernen bleiben Favoriten und das aktive Theme erhalten."/>
+     <TextBlock Text="{DynamicResource t_manage}" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+     <TextBlock Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,6,0,16" Text="{DynamicResource t_manageHelp}"/>
      <ItemsControl x:Name="SrcList" ItemTemplate="{StaticResource SourceRow}" Focusable="False"><ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="430" Focusable="False"><ItemsPresenter/></ScrollViewer></ControlTemplate></ItemsControl.Template></ItemsControl>
-     <Grid Margin="0,12,0,0"><Button x:Name="BtnCheckAll" Content="Alle prüfen" HorizontalAlignment="Left"/><Button x:Name="BtnManageClose" Style="{StaticResource Primary}" Content="Fertig" HorizontalAlignment="Right"/></Grid>
+     <Grid Margin="0,12,0,0"><Button x:Name="BtnCheckAll" Content="{DynamicResource t_checkAll}" HorizontalAlignment="Left"/><Button x:Name="BtnManageClose" Style="{StaticResource Primary}" Content="{DynamicResource t_done}" HorizontalAlignment="Right"/></Grid>
    </StackPanel></Border></Grid>
   <Border x:Name="Toast" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,24" CornerRadius="10" Padding="18,11" Background="{DynamicResource Fg}" Visibility="Collapsed"><TextBlock x:Name="ToastText" Foreground="{DynamicResource Bg}"/></Border>
   <Grid x:Name="Overlay" Grid.ColumnSpan="2" Visibility="Collapsed"><Rectangle Fill="#000000" Opacity="0.6"/>
    <Border Background="{DynamicResource Side}" CornerRadius="16" Width="660" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="28,24"><StackPanel>
-     <TextBlock Text="Themes hinzufügen" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-     <TextBlock Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,6,0,16" Text="Gib eine Haupt-URL an, dann werden alle Themes dort gefunden: GitHub-Repo, Ordner, Profil oder Diskussionen, Gist-Sammlung oder Webseite. Ein Link auf ein einzelnes Theme geht auch."/>
-     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Border Background="{DynamicResource Control}" CornerRadius="8" Height="40"><TextBox x:Name="SrcUrl" Style="{StaticResource Field}" Margin="10,0"/></Border><Button x:Name="BtnFind" Grid.Column="1" Style="{StaticResource Primary}" Margin="8,0,0,0" Content="Suchen"/></Grid>
+     <TextBlock Text="{DynamicResource t_addTitle}" FontSize="22" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+     <TextBlock Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,6,0,16" Text="{DynamicResource t_addHelp}"/>
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Border Background="{DynamicResource Control}" CornerRadius="8" Height="40"><TextBox x:Name="SrcUrl" Style="{StaticResource Field}" Margin="10,0"/></Border><Button x:Name="BtnFind" Grid.Column="1" Style="{StaticResource Primary}" Margin="8,0,0,0" Content="{DynamicResource t_find}"/></Grid>
      <TextBlock x:Name="SrcInfo" TextWrapping="Wrap" Margin="0,16,0,8"/>
      <ListBox x:Name="FoundList" Height="290" Background="{DynamicResource Panel}" BorderThickness="0" Padding="8" ItemTemplate="{StaticResource Found}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"><ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle><ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" VerticalAlignment="Top"/></ItemsPanelTemplate></ListBox.ItemsPanel></ListBox>
-     <Grid Margin="0,18,0,0"><StackPanel Orientation="Horizontal"><Button x:Name="BtnAll" Style="{StaticResource Ghost}" Content="Alle"/><Button x:Name="BtnNone" Style="{StaticResource Ghost}" Content="Keine"/></StackPanel><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="BtnCancel" Content="Abbrechen" Margin="0,0,8,0"/><Button x:Name="BtnImport" Style="{StaticResource Primary}" Content="Übernehmen"/></StackPanel></Grid>
+     <Grid Margin="0,18,0,0"><StackPanel Orientation="Horizontal"><Button x:Name="BtnAll" Style="{StaticResource Ghost}" Content="{DynamicResource t_all}"/><Button x:Name="BtnNone" Style="{StaticResource Ghost}" Content="{DynamicResource t_none}"/></StackPanel><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="BtnCancel" Content="{DynamicResource t_cancel}" Margin="0,0,8,0"/><Button x:Name="BtnImport" Style="{StaticResource Primary}" Content="{DynamicResource t_import}"/></StackPanel></Grid>
    </StackPanel></Border></Grid>
  </Grid>
 </Window>
@@ -112,6 +112,47 @@ $win = [Windows.Markup.XamlReader]::Load([Xml.XmlNodeReader]::new($xaml))
 $ui = @{}
 foreach ($n in $xaml.SelectNodes("//*[@*[local-name()='Name' and namespace-uri()='http://schemas.microsoft.com/winfx/2006/xaml']]")) {
   $name = $n.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); $el = $win.FindName($name); if ($el) { $ui[$name] = $el }
+}
+
+# ---------------------------------------------------------------- Sprache
+# Feste Texte der Oberflaeche: Deutsch, Englisch
+$UiText = @{
+  fav = 'Favorit', 'Favorite'; check = 'Prüfen', 'Check'; rmSource = 'Quelle entfernen', 'Remove source'; keep = 'Behalten', 'Keep'; remove = 'Entfernen', 'Remove'
+  addSource = 'Quelle hinzufügen', 'Add source'; manage = 'Quellen verwalten', 'Manage sources'; scan = 'Nach neuen Themes suchen', 'Look for new themes'; active = 'Aktives Theme', 'Active theme'
+  search = 'Name, Autor oder Segment suchen, z. B. git', 'Search name, author or segment, e.g. git'; allow = 'Trotzdem Vorschau erzeugen', 'Create preview anyway'
+  tryTip = 'Öffnet ein neues Fenster mit diesem Theme', 'Opens a new window with this theme'; try = 'Im Terminal testen', 'Try in terminal'; apply = 'Anwenden', 'Apply'
+  all = 'Alle', 'All'; oneLine = 'Einzeilig', 'One line'; multiLine = 'Mehrzeilig', 'Multi-line'; mode = 'Hell/Dunkel', 'Light/Dark'
+  manageHelp = '»Prüfen« schaut nach, ob es die Quelle und ihre Themes noch gibt, und ändert nichts. Beim Entfernen bleiben Favoriten und das aktive Theme erhalten.', '»Check« looks whether the source and its themes still exist and changes nothing. Removing a source keeps your favorites and the active theme.'
+  checkAll = 'Alle prüfen', 'Check all'; done = 'Fertig', 'Done'; addTitle = 'Themes hinzufügen', 'Add themes'
+  addHelp = 'Gib eine Haupt-URL an, dann werden alle Themes dort gefunden: GitHub-Repo, Ordner, Profil oder Diskussionen, Gist-Sammlung oder Webseite. Ein Link auf ein einzelnes Theme geht auch.', 'Enter a main URL and all themes there are found: GitHub repo, folder, profile or discussions, gist collection or website. A link to a single theme works too.'
+  find = 'Suchen', 'Search'; none = 'Keine', 'None'; cancel = 'Abbrechen', 'Cancel'; import = 'Übernehmen', 'Add'
+}
+function Set-Texts { foreach ($k in $UiText.Keys) { $win.Resources["t_$k"] = $UiText[$k][[int]($script:Lang -eq 'en')] } }
+# Gespeichert bleiben die Namen auf Deutsch, uebersetzt wird nur die Anzeige
+function Get-SourceTitle($s) {
+  if ($script:Lang -ne 'en') { return $s.Title }
+  switch ($s.Id) { 'mine' { 'My collection' } 'own' { 'Own themes' } default { $s.Title -replace ' \(offiziell\)$', ' (official)' -replace '^Diskussionen \(', 'Discussions (' } }
+}
+function Get-KindName([string]$Kind) {
+  if ($script:Lang -ne 'en') { return $Kind }
+  switch ($Kind) { 'Webseite' { 'Website' } 'Diskussionen' { 'Discussions' } 'Einzelnes Theme' { 'Single theme' } 'GitHub-Repo' { 'GitHub repo' } 'Repo-Ordner' { 'Repo folder' } 'Gist-Sammlung' { 'Gist collection' } 'GitHub-Profil' { 'GitHub profile' } default { $Kind } }
+}
+function Update-ThemeText($t) {
+  $t.Badge = if ($t.IsNew) { L 'Neu' 'New' } else { '' }
+  $t.AuthorText = switch ($t.Author) { 'mitgeliefert' { L 'mitgeliefert' 'included' } 'lokal' { L 'lokal' 'local' } default { $t.Author } }
+  $t.Status = if ($t.Image) { '' } elseif (-not $t.Done) { L 'Vorschau wird erzeugt …' 'Creating preview …' }
+  elseif ($t.HasCommand) { if ($t.Allowed) { $t.Error } else { L 'Enthält Befehle – Vorschau erst nach Klick' 'Runs commands – preview only after a click' } }
+  elseif ($t.Error -match '404') { L 'Quelle gibt es nicht mehr' 'Source no longer exists' } else { L 'Keine Vorschau möglich' 'No preview available' }
+}
+function Set-Language([string]$New) {
+  if ($New -eq $script:Lang) { return }
+  $script:Lang = $New
+  if (-not $Shot -or $env:POSHNEXT_DATA) { [IO.File]::WriteAllText($LangFile, $New) }
+  Set-Texts
+  foreach ($t in $Themes.Values) { Update-ThemeText $t }
+  # Fertige Pruefergebnisse sind in der alten Sprache geschrieben
+  foreach ($k in @($Checks.Keys)) { if ($Checks[$k].State -ne 'laeuft') { $Checks.Remove($k) } }
+  Update-Nav; Update-Cards; Update-Active; Update-Info; Show-Hero
 }
 
 # ---------------------------------------------------------------- Farben
@@ -162,14 +203,15 @@ function Add-Theme($t, [string]$SourceId, [bool]$IsNew) {
   if ($Themes.Contains($t.Id)) { $x = $Themes[$t.Id]; if ($SourceId -notin $x.Src) { $x.Src = @($x.Src) + $SourceId }; return $false }
   $e = [Dynamic.ExpandoObject]::new()
   $vals = @{ Id = $t.Id; Name = $t.Name; Url = $t.Url; Author = $t.Author; Src = @($SourceId); Fav = $false; Heart = [string][char]0xEB51; HeartBrush = $HeartOff
-    Image = $null; TermBg = $TermDefault; CardW = 0.0; CardH = 0.0; W = 0.0; H = 0.0; Status = 'Vorschau wird erzeugt …'; Badge = $(if ($IsNew) { 'Neu' } else { '' })
+    Image = $null; TermBg = $TermDefault; CardW = 0.0; CardH = 0.0; W = 0.0; H = 0.0; Status = ''; Badge = ''; AuthorText = ''; IsNew = $IsNew; Done = $false; Allowed = $false; Error = ''
     Segments = @(); Style = ''; Lines = 0; File = ''; Colors = @(); HasCommand = $false; Loaded = $false }
   foreach ($k in $vals.Keys) { $e.$k = $vals[$k] }
-  $Themes[$t.Id] = $e; return $true
+  Update-ThemeText $e; $Themes[$t.Id] = $e; return $true
 }
 function Request-Preview($t, [bool]$Allow = $false) {
   if ($t.Loaded -and -not $Allow) { return }
   $t.Loaded = $true; $script:Rendering++; if ('mine' -in $t.Src) { $Allow = $true }  # eigene Sammlung gilt als vertraut
+  $t.Allowed = $Allow
   Start-Job2 $LoadCode @([pscustomobject]@{ Id = $t.Id; Url = $t.Url }, $Allow) {
     param($r, $err)
     $script:Rendering--
@@ -179,8 +221,9 @@ function Request-Preview($t, [bool]$Allow = $false) {
     if ($r.Ok) {
       $t.W = $r.Pic.Width; $t.H = $r.Pic.Height; $t.Colors = $r.Pic.Colors; $t.TermBg = New-Brush $r.Pic.Background
       $s = [Math]::Min(0.78, 84 / $t.H); $t.CardW = $t.W * $s; $t.CardH = $t.H * $s
-      $t.Image = $r.Pic.Image; $t.Status = ''
-    } else { $t.Status = if ($r.HasCommand) { $r.Error } elseif ($r.Error -match '404') { 'Quelle gibt es nicht mehr' } else { 'Keine Vorschau möglich' } }
+      $t.Image = $r.Pic.Image
+    }
+    $t.Done = $true; $t.Error = $r.Error; Update-ThemeText $t
     if ($script:Selected -and $script:Selected.Id -eq $t.Id) { Show-Hero }
   }
 }
@@ -199,9 +242,9 @@ function Update-Nav {
   $script:NavBusy = $true
   $all = @($Themes.Values)
   $rows = @(
-    [pscustomobject]@{ Id = 'all'; Icon = [string][char]0xE80A; Title = 'Alle Themes'; Count = $all.Count; Url = $null }
-    [pscustomobject]@{ Id = 'fav'; Icon = [string][char]0xEB51; Title = 'Favoriten'; Count = @($all | Where-Object Fav).Count; Url = $null }
-    foreach ($s in $Sources.Values) { $id = $s.Id; [pscustomobject]@{ Id = $id; Icon = Get-KindIcon $s.Kind; Title = $s.Title; Count = @($all | Where-Object { $id -in $_.Src }).Count; Url = $s.Url } })
+    [pscustomobject]@{ Id = 'all'; Icon = [string][char]0xE80A; Title = (L 'Alle Themes' 'All themes'); Count = $all.Count; Url = $null }
+    [pscustomobject]@{ Id = 'fav'; Icon = [string][char]0xEB51; Title = (L 'Favoriten' 'Favorites'); Count = @($all | Where-Object Fav).Count; Url = $null }
+    foreach ($s in $Sources.Values) { $id = $s.Id; [pscustomobject]@{ Id = $id; Icon = Get-KindIcon $s.Kind; Title = Get-SourceTitle $s; Count = @($all | Where-Object { $id -in $_.Src }).Count; Url = $s.Url } })
   $ui.Nav.ItemsSource = $rows
   $ui.Nav.SelectedItem = $rows | Where-Object Id -eq $script:NavId | Select-Object -First 1
   $script:NavBusy = $false
@@ -217,21 +260,21 @@ function Update-Cards {
   $plain = [Collections.Generic.List[object]]::new(); foreach ($x in $list) { $plain.Add($x.PSObject.BaseObject) }
   $ui.Cards.ItemsSource = $plain
   $ui.Empty.Visibility = if ($list.Count) { 'Collapsed' } else { 'Visible' }
-  $ui.EmptyText.Text = if ($nav -eq 'fav' -and -not $q) { 'Noch keine Favoriten. Ein Klick auf das Herz merkt ein Theme vor.' } else { 'Kein Theme passt zu Suche und Filter.' }
+  $ui.EmptyText.Text = if ($nav -eq 'fav' -and -not $q) { L 'Noch keine Favoriten. Ein Klick auf das Herz merkt ein Theme vor.' 'No favorites yet. Click the heart to keep a theme.' } else { L 'Kein Theme passt zu Suche und Filter.' 'No theme matches search and filter.' }
   if ($script:Selected) { $m = $list | Where-Object Id -eq $script:Selected.Id | Select-Object -First 1; if ($m) { $ui.Cards.SelectedItem = $m.PSObject.BaseObject } }
 }
 function Update-Info {
-  $ui.Info.Text = if ($script:Rendering -gt 0) { "$($script:Shown) Themes, $($script:Rendering) Vorschauen in Arbeit" } else { "$($script:Shown) Themes" }
+  $ui.Info.Text = if ($script:Rendering -gt 0) { L "$($script:Shown) Themes, $($script:Rendering) Vorschauen in Arbeit" "$($script:Shown) themes, creating $($script:Rendering) previews" } else { L "$($script:Shown) Themes" "$($script:Shown) themes" }
 }
 function Show-Hero {
   $t = $script:Selected; if (-not $t) { return }
-  $ui.HeroName.Text = $t.Name; $ui.HeroAuthor.Text = if ($t.Author -eq 'mitgeliefert') { 'mitgeliefert' } else { "von $($t.Author)" }
+  $ui.HeroName.Text = $t.Name; $ui.HeroAuthor.Text = if ($t.Author -eq 'mitgeliefert') { $t.AuthorText } else { L "von $($t.AuthorText)" "by $($t.AuthorText)" }
   $ui.HeroImg.Source = $t.Image; $ui.Stage.Background = $t.TermBg
   $ui.HeroNote.Visibility = if ($t.Image) { 'Collapsed' } else { 'Visible' }
-  $ui.HeroText.Text = if ($t.HasCommand) { 'Dieses Theme führt eigene Befehle aus. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' } else { $t.Status }
+  $ui.HeroText.Text = if ($t.HasCommand) { L 'Dieses Theme führt eigene Befehle aus. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' 'This theme runs its own commands. Only create the preview if you trust the source.' } else { $t.Status }
   $ui.BtnAllow.Visibility = if ($t.HasCommand -and -not $t.Image) { 'Visible' } else { 'Collapsed' }
   $ui.HeroColors.ItemsSource = @($t.Colors | ForEach-Object { New-Brush $_ })
-  $ui.HeroSegs.Text = if ($t.Segments) { 'Kann anzeigen: ' + ($t.Segments -join ', ') } else { '' }
+  $ui.HeroSegs.Text = if ($t.Segments) { (L 'Kann anzeigen: ' 'Can show: ') + ($t.Segments -join ', ') } else { '' }
   $ui.FavIcon.Text = $t.Heart; $ui.FavIcon.Foreground = $t.HeartBrush
 }
 function Show-Toast([string]$m) {
@@ -244,14 +287,14 @@ function Update-Active {
   $last = [IO.Path]::Combine($HOME, '.posh_last_theme.txt'); $script:ActiveUrl = ''
   if ([IO.File]::Exists($ActiveFile)) { $a = [IO.File]::ReadAllText($ActiveFile) | ConvertFrom-Json; $script:ActiveUrl = $a.Url; $ui.ActiveName.Text = $a.Name }
   elseif ([IO.File]::Exists($last)) { $script:ActiveUrl = [IO.File]::ReadAllText($last).Trim(); $ui.ActiveName.Text = [IO.Path]::GetFileName($script:ActiveUrl) -replace $ThemePattern, '' }
-  else { $ui.ActiveName.Text = 'noch keins gewählt' }
+  else { $ui.ActiveName.Text = L 'noch keins gewählt' 'none selected yet' }
 }
 
 # ---------------------------------------------------------------- Aktionen
 function Set-ActiveTheme {
   $t = $script:Selected; if (-not $t -or -not $t.File) { return }
   [IO.File]::WriteAllText("$ActiveFile.tmp", (@{ Name = $t.Name; Url = $t.Url; File = $t.File } | ConvertTo-Json)); [IO.File]::Move("$ActiveFile.tmp", $ActiveFile, $true)
-  Update-Active; Show-Toast "»$($t.Name)« ist aktiv. Offene Prototyp-Konsolen wechseln beim nächsten Prompt."
+  Update-Active; Show-Toast (L "»$($t.Name)« ist aktiv. Offene Prototyp-Konsolen wechseln beim nächsten Prompt." "»$($t.Name)« is active. Open prototype consoles switch at the next prompt.")
 }
 function Test-ThemeInTerminal {
   $t = $script:Selected; if (-not $t -or -not $t.File) { return }
@@ -261,16 +304,16 @@ function Test-ThemeInTerminal {
 }
 function Find-Source {
   $u = $ui.SrcUrl.Text.Trim(); if (-not $u) { return }
-  $ui.SrcInfo.Text = 'Suche läuft …'; $ui.FoundList.ItemsSource = $null; $ui.BtnFind.IsEnabled = $false; $ui.BtnImport.IsEnabled = $false
+  $ui.SrcInfo.Text = L 'Suche läuft …' 'Searching …'; $ui.FoundList.ItemsSource = $null; $ui.BtnFind.IsEnabled = $false; $ui.BtnImport.IsEnabled = $false
   Start-Job2 'Find-Themes $a' @($u, $null) {
     param($r, $err)
     $ui.BtnFind.IsEnabled = $true
     if ($err -or -not $r) { $ui.SrcInfo.Text = Get-WebErrorText $err; return }
     $script:Found = $r
-    $rows = [Collections.Generic.List[object]]::new(); foreach ($i in $r.Items) { $e = [Dynamic.ExpandoObject]::new(); $known = $Themes.Contains($i.Id); $e.Name = $i.Name; $e.Use = $true; $e.Note = if ($known) { 'schon vorhanden' } else { '' }; $e.Theme = $i; $e.Known = $known; $rows.Add($e.PSObject.BaseObject) }
+    $rows = [Collections.Generic.List[object]]::new(); foreach ($i in $r.Items) { $e = [Dynamic.ExpandoObject]::new(); $known = $Themes.Contains($i.Id); $e.Name = $i.Name; $e.Use = $true; $e.Note = if ($known) { L 'schon vorhanden' 'already added' } else { '' }; $e.Theme = $i; $e.Known = $known; $rows.Add($e.PSObject.BaseObject) }
     $new = @($rows | Where-Object { -not $_.Known }).Count
     $ui.FoundList.ItemsSource = $rows
-    $ui.SrcInfo.Text = if ($rows.Count) { "$($r.Kind) »$($r.Title)«: $($rows.Count) Themes gefunden, davon $new neu." } else { 'Hier wurden keine Themes gefunden (gesucht wird nach .omp.json, .omp.yaml und .omp.toml).' }
+    $ui.SrcInfo.Text = if ($rows.Count) { L "$($r.Kind) »$($r.Title)«: $($rows.Count) Themes gefunden, davon $new neu." "$(Get-KindName $r.Kind) »$(Get-SourceTitle $r)«: $($rows.Count) themes found, $new of them new." } else { L 'Hier wurden keine Themes gefunden (gesucht wird nach .omp.json, .omp.yaml und .omp.toml).' 'No themes found here (looking for .omp.json, .omp.yaml and .omp.toml).' }
     $ui.BtnImport.IsEnabled = $rows.Count -gt 0
   }
 }
@@ -278,7 +321,7 @@ function Import-Found {
   $r = $script:Found; $use = @($ui.FoundList.ItemsSource | Where-Object Use); if (-not $use.Count) { return }
   if (-not $Sources.Contains($r.Id)) { $Sources[$r.Id] = [pscustomobject]@{ Id = $r.Id; Title = $r.Title; Kind = $r.Kind; Url = $r.Url } }
   $n = 0; foreach ($e in $use) { if (Add-Theme $e.Theme $r.Id $true) { $n++ }; Request-Preview $Themes[$e.Theme.Id] }
-  $script:NavId = $r.Id; $ui.Overlay.Visibility = 'Collapsed'; Save-Library; Update-Nav; Update-Cards; Show-Toast "$n neue Themes übernommen."
+  $script:NavId = $r.Id; $ui.Overlay.Visibility = 'Collapsed'; Save-Library; Update-Nav; Update-Cards; Show-Toast (L "$n neue Themes übernommen." "$n new themes added.")
 }
 function Search-AllSources {
   $todo = @($Sources.Values | Where-Object Url); $script:ScanLeft = $todo.Count; $script:ScanNew = 0; $script:ScanFail = 0
@@ -292,8 +335,8 @@ function Search-AllSources {
       elseif ($x -and $x.R) { foreach ($i in $x.R.Items) { if (Add-Theme $i $x.Src (-not $script:FirstRun)) { $script:ScanNew++ }; Request-Preview $Themes[$i.Id] } } else { $script:ScanFail++; $script:LastError = "$err $($x.E)" }
       if ($script:ScanLeft -eq 0) {
         $ui.BtnScan.IsEnabled = $true; $script:FirstRun = $false; Save-Library; Update-Nav; Update-Cards
-        $m = if ($script:ScanNew) { "$($script:ScanNew) neue Themes gefunden." } else { 'Keine neuen Themes.' }
-        if ($script:ScanFail) { $m += " $($script:ScanFail) Quellen waren nicht erreichbar." }
+        $m = if ($script:ScanNew) { L "$($script:ScanNew) neue Themes gefunden." "$($script:ScanNew) new themes found." } else { L 'Keine neuen Themes.' 'No new themes.' }
+        if ($script:ScanFail) { $m += L " $($script:ScanFail) Quellen waren nicht erreichbar." " $($script:ScanFail) sources were not reachable." }
         Show-Toast $m
       }
     }
@@ -315,22 +358,22 @@ function Get-RemovePlan([string]$Id) {
 function Update-SourceRow([string]$Id) {
   $e = $SrcRows[$Id]; $s = $Sources[$Id]; if (-not $e -or -not $s) { return }
   $n = @($Themes.Values | Where-Object { $Id -in $_.Src }).Count; $c = $Checks[$Id]; $ask = $script:AskId -eq $Id
-  $e.CountText = if ($n -eq 1) { '1 Theme' } else { "$n Themes" }
+  $e.CountText = if ($n -eq 1) { '1 Theme' } else { "$n Themes" }; if ($script:Lang -eq 'en') { $e.CountText = $e.CountText.ToLower() }
   $e.Idle = -not ($c -and $c.State -eq 'laeuft')
   $e.Status = if ($c) { $c.Text } else { '' }; $e.StatusBrush = Get-StateBrush $c.State
   $e.StatusIcon = [string][char]$(switch ($c.State) { 'ok' { 0xE73E } 'warnung' { 0xE7BA } 'fehler' { 0xEA39 } default { 0xE72C } })
-  $e.Tip = if ($c.Gone) { "Nicht mehr da:`n" + ($c.Gone -join "`n") } else { $null }
+  $e.Tip = if ($c.Gone) { (L "Nicht mehr da:`n" "No longer there:`n") + ($c.Gone -join "`n") } else { $null }
   $e.StatusVis = if ($c -and -not $ask) { 'Visible' } else { 'Collapsed' }; $e.AskVis = if ($ask) { 'Visible' } else { 'Collapsed' }; $e.BtnVis = if ($ask) { 'Collapsed' } else { 'Visible' }
   if ($ask) {
     $p = Get-RemovePlan $Id; $g = $p.Go.Count; $k = $p.Keep.Count
-    $e.AskText = $(if ($g -eq 1) { '1 Theme verschwindet aus der Übersicht.' } elseif ($g) { "$g Themes verschwinden aus der Übersicht." } else { 'Es verschwindet kein Theme.' }) + $(if ($k -eq 1) { ' 1 Favorit oder aktives Theme bleibt.' } elseif ($k) { " $k Favoriten oder aktive Themes bleiben." } else { '' })
+    $e.AskText = $(if ($g -eq 1) { L '1 Theme verschwindet aus der Übersicht.' '1 theme disappears from the list.' } elseif ($g) { L "$g Themes verschwinden aus der Übersicht." "$g themes disappear from the list." } else { L 'Es verschwindet kein Theme.' 'No theme disappears.' }) + $(if ($k -eq 1) { L ' 1 Favorit oder aktives Theme bleibt.' ' 1 favorite or active theme stays.' } elseif ($k) { L " $k Favoriten oder aktive Themes bleiben." " $k favorites or active themes stay." } else { '' })
   }
 }
 function Show-Manage {
   $script:AskId = ''; $SrcRows.Clear(); $list = [Collections.Generic.List[object]]::new()
   foreach ($s in $Sources.Values) {
-    $e = [Dynamic.ExpandoObject]::new(); $e.Id = $s.Id; $e.Title = $s.Title; $e.Icon = Get-KindIcon $s.Kind
-    $e.Url = if ($s.Url) { $s.Url } elseif ($s.Id -eq 'own') { 'Mit dem Theme-Manager mitgeliefert, bleibt immer erhalten' } else { 'Aus deinem bisherigen Profil übernommen, bleibt immer erhalten' }
+    $e = [Dynamic.ExpandoObject]::new(); $e.Id = $s.Id; $e.Title = Get-SourceTitle $s; $e.Icon = Get-KindIcon $s.Kind
+    $e.Url = if ($s.Url) { $s.Url } elseif ($s.Id -eq 'own') { L 'Mit dem Theme-Manager mitgeliefert, bleibt immer erhalten' 'Comes with the theme manager, always kept' } else { L 'Aus deinem bisherigen Profil übernommen, bleibt immer erhalten' 'Taken from your previous profile, always kept' }
     $e.RmVis = if ($s.Id -in 'mine', 'own') { 'Hidden' } else { 'Visible' }; $e.AskText = ''
     $SrcRows[$s.Id] = $e; Update-SourceRow $s.Id; $list.Add($e.PSObject.BaseObject)
   }
@@ -339,9 +382,9 @@ function Show-Manage {
 function Start-SourceCheck([string]$Id) {
   $s = $Sources[$Id]; if (-not $s -or $Checks[$Id].State -eq 'laeuft') { return }
   $known = @($Themes.Values | Where-Object { $Id -in $_.Src } | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.Name; Url = $_.Url } })
-  $Checks[$Id] = @{ State = 'laeuft'; Text = 'Wird geprüft …' }; Update-SourceRow $Id; $ui.BtnCheckAll.IsEnabled = $false
+  $Checks[$Id] = @{ State = 'laeuft'; Text = (L 'Wird geprüft …' 'Checking …') }; Update-SourceRow $Id; $ui.BtnCheckAll.IsEnabled = $false
   $a = [pscustomobject]@{ Id = $Id; Kind = $s.Kind; Url = $s.Url; Known = $known; All = [string[]]@($Themes.Keys) }
-  Start-Job2 'try { Test-Source $a $a.Known $a.All } catch { @{ Id = $a.Id; State = "fehler"; Text = "Prüfung fehlgeschlagen: $_" } }' @($a, $null) {
+  Start-Job2 'try { Test-Source $a $a.Known $a.All } catch { @{ Id = $a.Id; State = "fehler"; Text = (L "Prüfung fehlgeschlagen: $_" "Check failed: $_") } }' @($a, $null) {
     param($r, $err)
     if ($r -and $Sources.Contains($r.Id)) { $Checks[$r.Id] = $r; Update-SourceRow $r.Id }
     $ui.BtnCheckAll.IsEnabled = -not @($Checks.Values | Where-Object { $_.State -eq 'laeuft' }).Count
@@ -356,7 +399,7 @@ function Remove-Source([string]$Id) {
   if ($script:Selected -and -not $Themes.Contains($script:Selected.Id)) { $script:Selected = $null }
   $ui.BtnCheckAll.IsEnabled = -not @($Checks.Values | Where-Object { $_.State -eq 'laeuft' }).Count
   Save-Library; Update-Nav; Update-Cards; if (-not $script:Selected) { $ui.Cards.SelectedIndex = 0 }
-  Show-Manage; Show-Toast "»$($s.Title)« ist entfernt."
+  Show-Manage; Show-Toast (L "»$($s.Title)« ist entfernt." "»$(Get-SourceTitle $s)« has been removed.")
 }
 
 # ---------------------------------------------------------------- Ereignisse
@@ -380,13 +423,14 @@ $ui.Search.Add_TextChanged({ $ui.SearchHint.Visibility = if ($ui.Search.Text) { 
 foreach ($c in $ui.Chips.Children) { $c.Add_Checked({ Update-Cards }) }
 $ui.BtnFav.Add_Click({ if ($script:Selected) { & $toggleFav $script:Selected } })
 $ui.BtnApply.Add_Click({ Set-ActiveTheme }); $ui.BtnTry.Add_Click({ Test-ThemeInTerminal })
-$ui.BtnAllow.Add_Click({ if ($script:Selected) { Request-Preview $script:Selected $true; $ui.HeroText.Text = 'Vorschau wird erzeugt …' } })
-$openAdd = { $ui.Overlay.Visibility = 'Visible'; $ui.SrcInfo.Text = 'Beispiel: https://github.com/JanDeDobbeleer/oh-my-posh'; $ui.FoundList.ItemsSource = $null; $ui.BtnImport.IsEnabled = $false; [void]$ui.SrcUrl.Focus(); $ui.SrcUrl.SelectAll() }
+$ui.BtnAllow.Add_Click({ if ($script:Selected) { Request-Preview $script:Selected $true; $ui.HeroText.Text = L 'Vorschau wird erzeugt …' 'Creating preview …' } })
+$openAdd = { $ui.Overlay.Visibility = 'Visible'; $ui.SrcInfo.Text = (L 'Beispiel' 'Example') + ': https://github.com/JanDeDobbeleer/oh-my-posh'; $ui.FoundList.ItemsSource = $null; $ui.BtnImport.IsEnabled = $false; [void]$ui.SrcUrl.Focus(); $ui.SrcUrl.SelectAll() }
 $ui.BtnAdd.Add_Click($openAdd); $ui.BtnScan.Add_Click({ Search-AllSources })
 $ui.BtnFind.Add_Click({ Find-Source }); $ui.SrcUrl.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { Find-Source } })
 $ui.BtnImport.Add_Click({ Import-Found }); $ui.BtnCancel.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.BtnAll.Add_Click({ foreach ($e in $ui.FoundList.ItemsSource) { $e.Use = $true } }); $ui.BtnNone.Add_Click({ foreach ($e in $ui.FoundList.ItemsSource) { $e.Use = $false } })
 $ui.BtnMode.Add_Click({ Set-Mode $(if ($script:Mode -eq 'Light') { 'Dark' } else { 'Light' }) })
+$ui.LangDe.Add_Checked({ Set-Language 'de' }); $ui.LangEn.Add_Checked({ Set-Language 'en' })
 $ui.CapMin.Add_Click({ $win.WindowState = 'Minimized' }); $ui.CapClose.Add_Click({ $win.Close() })
 $ui.CapMax.Add_Click({ $win.WindowState = if ($win.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } })
 $win.Add_StateChanged({ $ui.Root.Margin = if ($win.WindowState -eq 'Maximized') { '7' } else { '0' } })
@@ -420,6 +464,7 @@ if ($own.Count) {
   if ($newOwn -and -not $script:FirstRun) { Save-Library }
 }
 if (-not $Mode) { $Mode = if ((Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction Ignore) -eq 1) { 'Light' } else { 'Dark' } }
+Set-Texts; $(if ($Lang -eq 'en') { $ui.LangEn } else { $ui.LangDe }).IsChecked = $true
 Set-Mode $Mode; Update-Active
 # Themes ohne Quelle (nach dem Entfernen behalten) fallen weg, sobald sie weder Favorit noch aktiv sind
 foreach ($t in @($Themes.Values)) { if (-not @($t.Src | Where-Object { $_ }).Count -and -not $t.Fav -and $t.Url -ne $script:ActiveUrl) { $Themes.Remove($t.Id) } }

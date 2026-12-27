@@ -11,6 +11,11 @@ $LibFile    = [IO.Path]::Combine($DataDir, 'library.json')
 $ActiveFile = [IO.Path]::Combine($DataDir, 'active.json')
 foreach ($d in $ThemeDir, $PreviewDir, $DemoDir) { [void][IO.Directory]::CreateDirectory($d) }
 
+# Sprache der Oberflaeche: gespeicherte Wahl, sonst wie Windows. Jeder Hintergrundauftrag liest sie neu.
+$LangFile = [IO.Path]::Combine($DataDir, 'language.txt')
+$Lang = if ([IO.File]::Exists($LangFile)) { [IO.File]::ReadAllText($LangFile).Trim() } elseif ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'de' } else { 'en' }
+function L([string]$De, [string]$En) { if ($Lang -eq 'en') { $En } else { $De } }
+
 $ThemePattern = '\.omp\.(json|ya?ml|toml)$'
 $ApiHeaders   = @{ 'User-Agent' = 'posh-theme-manager'; 'Accept' = 'application/vnd.github+json' }
 
@@ -187,9 +192,9 @@ function Find-Themes([string]$Url) {
 
 # Verstaendlicher Text fuer Netzwerkfehler
 function Get-WebErrorText([string]$Message) {
-  if ($Message -match '\b(404|410)\b') { 'Unter dieser Adresse gibt es nichts (mehr), oder sie ist nicht öffentlich.' }
-  elseif ($Message -match '\b(403|429)\b') { 'GitHub erlaubt gerade keine weiteren Abfragen. Versuche es in einer Stunde noch einmal.' }
-  else { "Nicht erreichbar: $Message" }
+  if ($Message -match '\b(404|410)\b') { L 'Unter dieser Adresse gibt es nichts (mehr), oder sie ist nicht öffentlich.' 'There is nothing at this address (any more), or it is not public.' }
+  elseif ($Message -match '\b(403|429)\b') { L 'GitHub erlaubt gerade keine weiteren Abfragen. Versuche es in einer Stunde noch einmal.' 'GitHub allows no more requests right now. Try again in an hour.' }
+  else { L "Nicht erreichbar: $Message" "Not reachable: $Message" }
 }
 
 # Fragt Theme-Links einzeln ab, ohne sie herunterzuladen. Liefert je Theme: ok, weg oder unklar.
@@ -215,23 +220,23 @@ function Test-Source($Source, [object[]]$Known, [string[]]$AllIds) {
   $Known = @($Known | Where-Object { $_ }); $check = $Known; $extra = ''
   if ($Source.Url -and $Source.Kind -ne 'Einzelnes Theme') {
     try { $f = Find-Themes $Source.Url } catch { $res.State = 'fehler'; $res.Text = Get-WebErrorText $_.Exception.Message; return $res }
-    if (-not $f.Items.Count) { $res.State = 'warnung'; $res.Text = 'Erreichbar, aber dort sind keine Themes mehr zu finden.'; return $res }
+    if (-not $f.Items.Count) { $res.State = 'warnung'; $res.Text = L 'Erreichbar, aber dort sind keine Themes mehr zu finden.' 'Reachable, but there are no themes there any more.'; return $res }
     $ids = @($f.Items.Id); $res.New = @($ids | Where-Object { $_ -notin $AllIds }).Count
     # Was in der Liste fehlt, wird einzeln nachgeprueft: es kann trotzdem noch da sein.
     # Diskussionen und Webseiten nennen nur Links, dort kann auch ein gelisteter Link tot sein.
     if ($Source.Kind -notin 'Diskussionen', 'Webseite') { $check = @($Known | Where-Object { $_.Id -notin $ids }) }
-    if ($res.New) { $extra = if ($res.New -eq 1) { ' 1 weiteres ist dort und noch nicht übernommen.' } else { " $($res.New) weitere sind dort und noch nicht übernommen." } }
+    if ($res.New) { $extra = if ($res.New -eq 1) { L ' 1 weiteres ist dort und noch nicht übernommen.' ' 1 more is there and not added yet.' } else { L " $($res.New) weitere sind dort und noch nicht übernommen." " $($res.New) more are there and not added yet." } }
   }
   $links = @(if ($check.Count) { Test-ThemeLinks $check })
   $res.Gone = @($links | Where-Object State -eq 'weg' | ForEach-Object Name | Sort-Object); $res.Unsure = @($links | Where-Object State -eq 'unklar').Count
   $n = $Known.Count; $g = $res.Gone.Count
   if ($g) {
-    $names = ($res.Gone | Select-Object -First 3) -join ', '; if ($g -gt 3) { $names += " und $($g - 3) weitere" }
+    $names = ($res.Gone | Select-Object -First 3) -join ', '; if ($g -gt 3) { $names += L " und $($g - 3) weitere" " and $($g - 3) more" }
     $res.State = if ($g -eq $n) { 'fehler' } else { 'warnung' }
-    $res.Text = if ($n -eq 1) { 'Das Theme gibt es dort nicht mehr.' } else { "$g von $n Themes gibt es dort nicht mehr: $names." }
-  } elseif ($res.Unsure -and $res.Unsure -eq $n) { $res.State = 'fehler'; $res.Text = 'Gerade nicht erreichbar.' }
-  elseif ($res.Unsure) { $res.State = 'warnung'; $res.Text = "$($res.Unsure) von $n Links ließen sich gerade nicht prüfen." }
-  else { $res.Text = if ($n -eq 0) { 'Erreichbar.' } elseif ($n -eq 1) { 'Erreichbar, das Theme ist noch da.' } else { "Erreichbar, alle $n Themes sind noch da." } }
+    $res.Text = if ($n -eq 1) { L 'Das Theme gibt es dort nicht mehr.' 'The theme is no longer there.' } else { L "$g von $n Themes gibt es dort nicht mehr: $names." "$g of $n themes are no longer there: $names." }
+  } elseif ($res.Unsure -and $res.Unsure -eq $n) { $res.State = 'fehler'; $res.Text = L 'Gerade nicht erreichbar.' 'Not reachable right now.' }
+  elseif ($res.Unsure) { $res.State = 'warnung'; $res.Text = L "$($res.Unsure) von $n Links ließen sich gerade nicht prüfen." "$($res.Unsure) of $n links could not be checked right now." }
+  else { $res.Text = if ($n -eq 0) { L 'Erreichbar.' 'Reachable.' } elseif ($n -eq 1) { L 'Erreichbar, das Theme ist noch da.' 'Reachable, the theme is still there.' } else { L "Erreichbar, alle $n Themes sind noch da." "Reachable, all $n themes are still there." } }
   $res.Text += $extra
   $res
 }
@@ -248,7 +253,7 @@ function Get-ThemeFile($Theme, [switch]$Refresh) {
   if ($Refresh -or -not [IO.File]::Exists($file)) {
     $r = Invoke-WebRequest $Theme.Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }
     $txt = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
-    if ($txt.TrimStart().StartsWith('<')) { throw 'Kein Theme, sondern eine Webseite.' }
+    if ($txt.TrimStart().StartsWith('<')) { throw (L 'Kein Theme, sondern eine Webseite.' 'Not a theme but a web page.') }
     [IO.File]::WriteAllText($file, $txt)
   }
   $file
@@ -266,7 +271,7 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
     $res.Style = if ($txt -match '["'']?style["'']?\s*[:=]\s*["'']?(powerline|diamond)') { 'Powerline' } else { 'Minimal' }
     # Themes koennen Befehle enthalten (Segment "command") oder andere Configs nachladen ("extends").
     $res.HasCommand = ('command' -in $types) -or ($txt -match '(?m)^\s*["'']?extends["'']?\s*[:=]')
-    if ($res.HasCommand -and -not $AllowCommands) { $res.Error = 'Enthält Befehle – Vorschau erst nach Klick'; return $res }
+    if ($res.HasCommand -and -not $AllowCommands) { $res.Error = L 'Enthält Befehle – Vorschau erst nach Klick' 'Runs commands – preview only after a click'; return $res }
     $svg = [IO.Path]::Combine($PreviewDir, "$($Theme.Id).svg")
     if (-not [IO.File]::Exists($svg)) {
       $psi = [Diagnostics.ProcessStartInfo]::new('oh-my-posh.exe')
@@ -276,8 +281,8 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
       $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true
       $p = [Diagnostics.Process]::Start($psi)
       $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
-      if (-not $p.WaitForExit(20000)) { $p.Kill(); throw 'Rendern dauerte zu lange.' }
-      if (-not [IO.File]::Exists($svg)) { throw ("Rendern fehlgeschlagen. " + $e.Result + $o.Result).Trim() }
+      if (-not $p.WaitForExit(20000)) { $p.Kill(); throw (L 'Rendern dauerte zu lange.' 'Rendering took too long.') }
+      if (-not [IO.File]::Exists($svg)) { throw ((L 'Rendern fehlgeschlagen. ' 'Rendering failed. ') + $e.Result + $o.Result).Trim() }
     }
     $res.Svg = $svg; $res.Ok = $true
   } catch { $res.Error = $_.Exception.Message }

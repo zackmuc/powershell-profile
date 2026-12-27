@@ -3,6 +3,7 @@ param([string]$Out = "$env:TEMP\posh-next-quellen", [string]$Mode = 'Dark')
 $real = "$HOME\.posh-next"; $data = "$Out\daten"
 if ([IO.Directory]::Exists($data)) { [IO.Directory]::Delete($data, $true) }
 foreach ($d in 'themes', 'previews') { [void][IO.Directory]::CreateDirectory("$data\$d") }
+[IO.File]::WriteAllText("$data\language.txt", 'de')
 $env:POSHNEXT_DATA = $data; $was = if ([IO.File]::Exists("$real\library.json")) { (Get-FileHash "$real\library.json").Hash }
 try {
   . "$PSScriptRoot\..\ThemeLib.ps1"

@@ -1,0 +1,20 @@
+# Testet das Umschalten Deutsch/Englisch in einem eigenen Datenordner. Die echte Sammlung bleibt unberuehrt.
+param([string]$Out = "$env:TEMP\posh-next-sprache", [string]$Mode = 'Dark')
+$real = "$HOME\.posh-next"; $data = "$Out\daten"
+if ([IO.Directory]::Exists($data)) { [IO.Directory]::Delete($data, $true) }
+foreach ($d in 'themes', 'previews') { [void][IO.Directory]::CreateDirectory("$data\$d") }
+$was = if ([IO.File]::Exists("$real\library.json")) { (Get-FileHash "$real\library.json").Hash }
+foreach ($d in 'themes', 'previews') { if ([IO.Directory]::Exists("$real\$d")) { Copy-Item "$real\$d\*" "$data\$d" } }
+foreach ($f in 'library.json', 'active.json') { if ([IO.File]::Exists("$real\$f")) { Copy-Item "$real\$f" $data } }
+$env:POSHNEXT_DATA = $data; $env:POSHNEXT_MASK = '1'
+try {
+  foreach ($lauf in '1', '2') {
+    $env:POSHNEXT_LAUF = $lauf; [IO.File]::Delete("$Out\log$lauf.txt")
+    $p = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$PSScriptRoot\..\ThemeManager.ps1`"", '-Shot', "`"$Out`"", '-Mode', $Mode, '-ShotScript', 'tests\Sprache-Ablauf.ps1'
+    if (-not $p.WaitForExit(90000)) { $p.Kill(); "FEHLER Lauf ${lauf}: Zeitlimit" }
+    if ([IO.File]::Exists("$Out\log$lauf.txt")) { [IO.File]::ReadAllLines("$Out\log$lauf.txt") } else { "FEHLER Lauf ${lauf}: kein Protokoll" }
+  }
+} finally {
+  $env:POSHNEXT_DATA = $null; $env:POSHNEXT_LAUF = $null; $env:POSHNEXT_MASK = $null
+  if ($was) { if ((Get-FileHash "$real\library.json").Hash -eq $was) { 'OK     Echte Sammlung unveraendert' } else { 'FEHLER Echte Sammlung wurde veraendert' } }
+}
