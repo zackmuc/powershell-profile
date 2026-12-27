@@ -59,6 +59,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -STA -File .\powershell-profile\posh-nex
 
 - Suche nach Name, Autor oder Segment, dazu Filter für Stil und Zeilenzahl
 - Favoriten, große Vorschau, helles und dunkles Design
+- Fertige Vorschauen werden als Bild gespeichert und stehen beim nächsten Start gleich da. Die Karten füllen sich nach und nach.
 - **Im Terminal testen** öffnet ein eigenes Fenster, **Anwenden** stellt das Theme ein. Offene Prototyp-Konsolen übernehmen es beim nächsten Prompt.
 - Beim ersten Start wird die vorhandene Sammlung `C:\_posh\.omp_custom_themes.json` übernommen, falls es sie gibt. Sie wird nur gelesen.
 

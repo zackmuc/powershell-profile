@@ -179,7 +179,7 @@ function Start-Job2([string]$Code, [object[]]$Arg, [scriptblock]$Done) {
   foreach ($a in $Arg) { [void]$ps.AddArgument($a) }
   $jobs.Add(@{ PS = $ps; Handle = $ps.BeginInvoke(); Done = $Done })
 }
-$LoadCode = '$r = Get-ThemeDetails $a -AllowCommands:$b; if ($r.Ok) { try { $r.Pic = ConvertFrom-PromptSvg $r.Svg } catch { $r.Ok = $false; $r.Error = $_.Exception.Message } }; $r'
+$LoadCode = '$r = Get-ThemeDetails $a -AllowCommands:$b; if ($r.Ok) { try { $r.Pic = ConvertFrom-PromptSvg $r.Svg; try { Save-CardImage $a.Id $r $r.Pic } catch {} } catch { $r.Ok = $false; $r.Error = $_.Exception.Message } }; $r'
 $timer = [Windows.Threading.DispatcherTimer]::new(); $timer.Interval = [TimeSpan]::FromMilliseconds(40)
 $timer.Add_Tick({
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -205,13 +205,42 @@ function Add-Theme($t, [string]$SourceId, [bool]$IsNew) {
   if ($Themes.Contains($t.Id)) { $x = $Themes[$t.Id]; if ($SourceId -notin $x.Src) { $x.Src = @($x.Src) + $SourceId }; return $false }
   $e = [Dynamic.ExpandoObject]::new()
   $vals = @{ Id = $t.Id; Name = $t.Name; Url = $t.Url; Author = $t.Author; Src = @($SourceId); Fav = $false; Heart = [string][char]0xEB51; HeartBrush = $HeartOff
-    Image = $null; TermBg = $TermDefault; CardW = 0.0; CardH = 0.0; W = 0.0; H = 0.0; Status = ''; Badge = ''; AuthorText = ''; IsNew = $IsNew; Removed = $false; Done = $false; Allowed = $false; Error = ''
+    Image = $null; TermBg = $TermDefault; CardW = 0.0; CardH = 0.0; W = 0.0; H = 0.0; Status = ''; Badge = ''; AuthorText = ''; IsNew = $IsNew; Removed = $false; Vector = $null; VectorAsked = $false; Done = $false; Allowed = $false; Error = ''
     Segments = @(); Style = ''; Lines = 0; File = ''; Colors = @(); HasCommand = $false; Loaded = $false }
   foreach ($k in $vals.Keys) { $e.$k = $vals[$k] }
   Update-ThemeText $e; $Themes[$t.Id] = $e; return $true
 }
+function Set-Look($t, $Width, $Height, $Colors, [string]$Background, $Image) {
+  $t.W = $Width; $t.H = $Height; $t.Colors = @($Colors); $t.TermBg = New-Brush $Background
+  $s = [Math]::Min(0.78, 84 / $t.H); $t.CardW = $t.W * $s; $t.CardH = $t.H * $s
+  $t.Image = $Image
+}
+# Grosse Vorschau oben: die Vektorfassung erst fuer das gewaehlte Theme erzeugen
+function Request-Vector($t) {
+  $svg = [IO.Path]::Combine($PreviewDir, "$($t.Id).svg")
+  if ($t.VectorAsked -or -not [IO.File]::Exists($svg)) { return }
+  $t.VectorAsked = $true
+  Start-Job2 'try { @{ Id = $a; Image = (ConvertFrom-PromptSvg $b).Image } } catch {}' @($t.Id, $svg) {
+    param($r, $err)
+    if (-not $r) { return }
+    $t = $Themes[$r.Id]; if (-not $t) { return }
+    $t.Vector = $r.Image
+    if ($script:Selected -and $script:Selected.Id -eq $t.Id) { $ui.HeroImg.Source = $t.Vector }
+  }
+}
 function Request-Preview($t, [bool]$Allow = $false) {
   if ($t.Loaded -and -not $Allow) { return }
+  if (-not $Allow) {
+    $c = Get-CachedPreview $t
+    if ($c) {
+      $x = $c.Meta; $t.Loaded = $true; $t.Done = $true
+      $t.Segments = @($x.Segments); $t.Style = $x.Style; $t.Lines = $x.Lines; $t.HasCommand = $x.HasCommand; $t.File = $c.File
+      Set-Look $t $x.W $x.H $x.Colors $x.Background $c.Image
+      Update-ThemeText $t
+      if ($script:Selected -and $script:Selected.Id -eq $t.Id) { Show-Hero }
+      return
+    }
+  }
   $t.Loaded = $true; $script:Rendering++; if ('mine' -in $t.Src) { $Allow = $true }  # eigene Sammlung gilt als vertraut
   $t.Allowed = $Allow
   Start-Job2 $LoadCode @([pscustomobject]@{ Id = $t.Id; Url = $t.Url }, $Allow) {
@@ -221,9 +250,8 @@ function Request-Preview($t, [bool]$Allow = $false) {
     $t = $Themes[$r.Id]; if (-not $t) { return }
     $t.Segments = $r.Segments; $t.Style = $r.Style; $t.Lines = $r.Lines; $t.File = $r.File; $t.HasCommand = $r.HasCommand
     if ($r.Ok) {
-      $t.W = $r.Pic.Width; $t.H = $r.Pic.Height; $t.Colors = $r.Pic.Colors; $t.TermBg = New-Brush $r.Pic.Background
-      $s = [Math]::Min(0.78, 84 / $t.H); $t.CardW = $t.W * $s; $t.CardH = $t.H * $s
-      $t.Image = $r.Pic.Image
+      $t.Vector = $r.Pic.Image
+      Set-Look $t $r.Pic.Width $r.Pic.Height $r.Pic.Colors $r.Pic.Background $r.Pic.Image
     }
     $t.Done = $true; $t.Error = $r.Error; Update-ThemeText $t
     if ($script:Selected -and $script:Selected.Id -eq $t.Id) { Show-Hero }
@@ -274,7 +302,8 @@ function Update-Info {
 function Show-Hero {
   $t = $script:Selected; if (-not $t) { return }
   $ui.HeroName.Text = $t.Name; $ui.HeroAuthor.Text = if ($t.Author -eq 'mitgeliefert') { $t.AuthorText } else { L "von $($t.AuthorText)" "by $($t.AuthorText)" }
-  $ui.HeroImg.Source = $t.Image; $ui.Stage.Background = $t.TermBg
+  $ui.HeroImg.Source = if ($t.Vector) { $t.Vector } else { $t.Image }; $ui.Stage.Background = $t.TermBg
+  if ($t.Image -and -not $t.Vector) { Request-Vector $t }
   $ui.HeroNote.Visibility = if ($t.Image) { 'Collapsed' } else { 'Visible' }
   $ui.HeroText.Text = if ($t.HasCommand) { L 'Dieses Theme führt eigene Befehle aus. Erzeuge die Vorschau nur, wenn du der Quelle vertraust.' 'This theme runs its own commands. Only create the preview if you trust the source.' } else { $t.Status }
   $ui.BtnAllow.Visibility = if ($t.HasCommand -and -not $t.Image) { 'Visible' } else { 'Collapsed' }
@@ -333,7 +362,7 @@ function Clear-Theme([string]$Id) {
   [void]$Deleted.Add($Id); $Themes.Remove($Id); $script:Selected = $null
   # Nur die eigenen Zwischenspeicher im Datenordner
   foreach ($f in [IO.Directory]::GetFiles($ThemeDir, "$Id.omp.*")) { [IO.File]::Delete($f) }
-  [IO.File]::Delete([IO.Path]::Combine($PreviewDir, "$Id.svg"))
+  foreach ($f in [IO.Directory]::GetFiles($PreviewDir, "$Id.*")) { [IO.File]::Delete($f) }
   Save-Library; Update-Nav; Update-Cards
   if ($ui.Cards.Items.Count) { $ui.Cards.SelectedIndex = [Math]::Max(0, [Math]::Min($at, $ui.Cards.Items.Count - 1)) }
   Show-Toast (L "»$name« ist endgültig gelöscht." "»$name« has been deleted permanently.")
@@ -530,9 +559,24 @@ foreach ($t in @($Themes.Values)) { if (-not @($t.Src | Where-Object { $_ }).Cou
 Update-Nav; Update-Cards
 $first = $Themes.Values | Where-Object Url -eq $script:ActiveUrl | Select-Object -First 1
 if ($first) { $script:Selected = $first; $ui.Cards.SelectedItem = $first.PSObject.BaseObject; Show-Hero } else { $ui.Cards.SelectedIndex = 0 }
+# Die Karten nach und nach einhaengen: das Fenster steht dann sofort, statt auf alle zu warten
+$script:Rest = [Collections.Generic.Queue[object]]::new(); $script:Fill = [Collections.ObjectModel.ObservableCollection[object]]::new()
+$shownNow = @($ui.Cards.ItemsSource)
+foreach ($x in $shownNow) { if ($Fill.Count -lt 24) { Request-Preview $x; $Fill.Add($x.PSObject.BaseObject) } else { $Rest.Enqueue($x) } }
+$ui.Cards.ItemsSource = $Fill
+if ($script:Selected) { Request-Preview $script:Selected; if ($Fill.Contains($script:Selected.PSObject.BaseObject)) { $ui.Cards.SelectedItem = $script:Selected.PSObject.BaseObject } }
+$fillTimer = [Windows.Threading.DispatcherTimer]::new([Windows.Threading.DispatcherPriority]::Background); $fillTimer.Interval = [TimeSpan]::FromMilliseconds(15)
+$fillTimer.Add_Tick({
+    # Wurde die Liste inzwischen neu aufgebaut (Suche, Filter), bleiben nur die Vorschauen nachzuladen
+    if (-not [object]::ReferenceEquals($ui.Cards.ItemsSource, $script:Fill)) { $fillTimer.Stop(); while ($script:Rest.Count) { Request-Preview $script:Rest.Dequeue() }; return }
+    for ($k = 0; $k -lt 12 -and $script:Rest.Count; $k++) {
+      $x = $script:Rest.Dequeue(); Request-Preview $x; $script:Fill.Add($x.PSObject.BaseObject)
+      if ($script:Selected -and $script:Selected.Id -eq $x.Id) { $ui.Cards.SelectedItem = $x.PSObject.BaseObject }
+    }
+    if (-not $script:Rest.Count) { $fillTimer.Stop() }
+  })
 $win.Add_ContentRendered({
-    $timer.Start()
-    foreach ($t in @($Themes.Values)) { if (-not $t.Removed) { Request-Preview $t } }
+    $timer.Start(); $fillTimer.Start()
     if ($script:FirstRun) { Search-AllSources }
     if ($Shot) { . ([IO.Path]::Combine($PSScriptRoot, $ShotScript)) }
   })

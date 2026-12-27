@@ -290,6 +290,41 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
   $res
 }
 
+# Fertige Kartenbilder: PNG und Eckdaten je Theme. Damit muss beim naechsten Start kein SVG mehr in
+# PowerShell umgesetzt werden. Beim Schwaerzen ($env:POSHNEXT_MASK) nie benutzen, sonst koennte ein
+# ungeschwaerztes Bild in einem Screenshot landen.
+$CardVersion = 1
+function Save-CardImage([string]$Id, $Details, $Pic) {
+  if ($env:POSHNEXT_MASK) { return }
+  $scale = [Math]::Min(0.78, 84 / $Pic.Height) * 1.5   # anderthalbfach, damit es auch bei 150 % scharf bleibt
+  $w = [int][Math]::Ceiling($Pic.Width * $scale); $h = [int][Math]::Ceiling($Pic.Height * $scale)
+  $v = [Windows.Media.DrawingVisual]::new(); $dc = $v.RenderOpen(); $dc.DrawImage($Pic.Image, [Windows.Rect]::new(0, 0, $w, $h)); $dc.Close()
+  $b = [Windows.Media.Imaging.RenderTargetBitmap]::new($w, $h, 96, 96, 'Pbgra32'); $b.Render($v)
+  $e = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($b))
+  $base = [IO.Path]::Combine($PreviewDir, "$Id.card")
+  $f = [IO.File]::Create("$base.png"); try { $e.Save($f) } finally { $f.Dispose() }
+  # Die Eckdaten zuletzt: erst sie machen das Bild gueltig
+  $meta = @{ V = $CardVersion; W = $Pic.Width; H = $Pic.Height; Colors = @($Pic.Colors); Background = $Pic.Background; Segments = @($Details.Segments); Style = $Details.Style; Lines = $Details.Lines; HasCommand = $Details.HasCommand }
+  [IO.File]::WriteAllText("$base.json", ($meta | ConvertTo-Json -Compress))
+}
+# Liefert das gespeicherte Bild, solange sich das Theme seither nicht geaendert hat
+function Get-CachedPreview($Theme) {
+  if ($env:POSHNEXT_MASK) { return }
+  $base = [IO.Path]::Combine($PreviewDir, "$($Theme.Id).card")
+  $ext = if ($Theme.Url -match $ThemePattern) { $Matches[1] } else { 'json' }
+  $file = [IO.Path]::Combine($ThemeDir, "$($Theme.Id).omp.$ext")
+  if (-not ([IO.File]::Exists("$base.json") -and [IO.File]::Exists("$base.png") -and [IO.File]::Exists($file))) { return }
+  $made = [IO.File]::GetLastWriteTimeUtc("$base.json")
+  if ([IO.File]::GetLastWriteTimeUtc($file) -gt $made) { return }
+  if ($Theme.Url -match '^mitgeliefert/([^/\\]+)$' -and [IO.File]::GetLastWriteTimeUtc([IO.Path]::Combine($OwnDir, $Matches[1])) -gt $made) { return }
+  try {
+    $meta = [IO.File]::ReadAllText("$base.json") | ConvertFrom-Json
+    if ($meta.V -ne $CardVersion) { return }
+    $stream = [IO.MemoryStream]::new([IO.File]::ReadAllBytes("$base.png")); $img = [Windows.Media.Imaging.PngBitmapDecoder]::new($stream, 'None', 'OnLoad').Frames[0]; $img.Freeze()
+    @{ Meta = $meta; Image = $img; File = $file }
+  } catch {}
+}
+
 # Wandelt das SVG von oh-my-posh in ein eingefrorenes WPF-Bild (Vektor, scharf in jeder Groesse).
 # Der Fensterrahmen des Exports wird weggelassen, den zeichnet die Oberflaeche selbst.
 # Ersetzt Benutzer- und Rechnername durch Balken, fuer Bilder zum Veroeffentlichen ($env:POSHNEXT_MASK = 1)
