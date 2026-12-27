@@ -96,10 +96,10 @@ function global:Get-PoshUpdates([switch]$Detail) {
   }
 }
 
-# Startet die Pruefung unsichtbar, wenn die letzte aelter als 20 Stunden ist (nach einem Fehlschlag fruehestens nach 1 Stunde)
+# Startet die Pruefung unsichtbar, wenn die letzte aelter als 4 Stunden ist (nach einem Fehlschlag fruehestens nach 1 Stunde)
 function global:Start-PoshUpdateCheck {
   $try = "$($PoshNext.Data)\updates-versuch.txt"; $now = [DateTime]::Now
-  if ([IO.File]::GetLastWriteTime("$($PoshNext.Data)\updates.txt") -gt $now.AddHours(-20) -or [IO.File]::GetLastWriteTime($try) -gt $now.AddHours(-1)) { return }
+  if ([IO.File]::GetLastWriteTime("$($PoshNext.Data)\updates.txt") -gt $now.AddHours(-4) -or [IO.File]::GetLastWriteTime($try) -gt $now.AddHours(-1)) { return }
   [IO.File]::WriteAllText($try, "$now")
   $i = [Diagnostics.ProcessStartInfo]::new('pwsh'); $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = $PoshNext.Data
   foreach ($a in '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "$($PoshNext.Root)\UpdateCheck.ps1", '-Data', $PoshNext.Data) { $i.ArgumentList.Add($a) }

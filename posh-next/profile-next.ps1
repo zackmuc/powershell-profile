@@ -31,8 +31,8 @@ function global:Update-PoshNextTheme {
     if (-not $global:Fcb) { . ([IO.Path]::Combine($PoshNext.Root, 'Fcb.ps1')) }
     Set-FcbEnv
   }
-  # Bleibt die Konsole tagelang offen: hoechstens einmal je Stunde nachsehen, ob die Themes faellig sind
-  if ($PoshNext.Loaded -and [DateTime]::Now -ge $PoshNext.NextThemeCheck) { $PoshNext.NextThemeCheck = [DateTime]::Now.AddHours(1); Start-PoshThemeUpdate }
+  # Bleibt die Konsole lange offen: hoechstens einmal je Stunde nachsehen, ob Themes oder Update-Pruefung faellig sind
+  if ($PoshNext.Loaded -and [DateTime]::Now -ge $PoshNext.NextThemeCheck) { $PoshNext.NextThemeCheck = [DateTime]::Now.AddHours(1); Start-PoshThemeUpdate; Start-PoshUpdateCheck }
 }
 function global:Test-PoshNextFcb { $PoshNext.Fcb = [IO.File]::Exists($PoshNext.File) -and [IO.File]::ReadAllText($PoshNext.File).Contains('POSH_FCB') }
 function global:Read-PoshNextTheme {

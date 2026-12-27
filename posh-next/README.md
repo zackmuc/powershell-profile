@@ -182,7 +182,7 @@ Themes können eigene Befehle enthalten. Bei Themes aus fremden Quellen entsteht
 ![Update-Hinweis](screenshots/github/7-updates.png)
 
 - Geprüft werden PowerShell, oh-my-posh, das laufende Terminal und alle Programme, die `winget` kennt.
-- Die Prüfung läuft unsichtbar im Hintergrund, höchstens alle 20 Stunden. Die Startkarte liest nur das gespeicherte Ergebnis.
+- Die Prüfung läuft unsichtbar im Hintergrund, höchstens alle 4 Stunden: beim Start und, wenn die Konsole offen bleibt, beim nächsten Prompt. Die Startkarte liest nur das gespeicherte Ergebnis.
 - **Es wird nie etwas von selbst installiert.**
 - Es wird nur das Terminal gemeldet, in dem die Konsole gerade läuft: Windows Terminal, Preview, Canary oder Intelligent Terminal. Lässt es sich nicht erkennen, gibt es keinen Terminal-Hinweis.
 

@@ -1,5 +1,5 @@
 # UpdateCheck.ps1 - sucht nach Updates und merkt sich das Ergebnis in updates.txt.
-# Laeuft unsichtbar im Hintergrund (hoechstens einmal am Tag). Installiert nichts.
+# Laeuft unsichtbar im Hintergrund (hoechstens alle 4 Stunden). Installiert nichts.
 # Zeilen: Name <Tab> Id <Tab> installiert <Tab> neu <Tab> Befehl
 param([string]$Data = "$HOME\.posh-next")
 $ProgressPreference = 'SilentlyContinue'
