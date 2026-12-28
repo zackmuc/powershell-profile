@@ -333,6 +333,8 @@ function Update-Cards {
   $plain = [Collections.Generic.List[object]]::new(); foreach ($x in $list) { $plain.Add($x.PSObject.BaseObject) }
   $ui.Cards.ItemsSource = $plain
   $ui.Empty.Visibility = if ($list.Count) { 'Collapsed' } else { 'Visible' }
+  # Ist die Ansicht selbst leer, darf oben kein Theme von vorher stehen bleiben (bei Suche und Filter bleibt es)
+  $ui.Hero.Visibility = if ($list.Count -or $q -or $f) { 'Visible' } else { 'Collapsed' }
   $ui.EmptyText.Text = if ($nav -eq 'fav' -and -not $q) { L 'Noch keine Favoriten. Ein Klick auf das Herz merkt ein Theme vor.' 'No favorites yet. Click the heart to keep a theme.' } elseif ($nav -eq 'cmd' -and -not $q) { L 'Kein Theme mit Befehlen ist mehr offen.' 'No theme with commands is pending.' } else { L 'Kein Theme passt zu Suche und Filter.' 'No theme matches search and filter.' }
   if ($script:Selected) { $m = $list | Where-Object Id -eq $script:Selected.Id | Select-Object -First 1; if ($m) { $ui.Cards.SelectedItem = $m.PSObject.BaseObject } }
 }

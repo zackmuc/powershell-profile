@@ -100,6 +100,8 @@ else { @(
       $ui.Manage.Visibility = 'Collapsed'; Go 'all'; Go 'removed'; $win.UpdateLayout()
       Check 'Beim Wechsel auf »Entfernt« steht oben ein entferntes Theme' ($script:Selected.Removed -and $ui.BtnApply.Visibility -eq 'Collapsed') $script:Selected.Name
       Go 'all'; Check 'Zurueck in »Alle« steht oben kein entferntes' (-not $script:Selected.Removed) $script:Selected.Name
+      Go 'fav'; Check 'Leere Ansicht: oben steht kein Theme' ($ui.Cards.Items.Count -or $ui.Hero.Visibility -eq 'Collapsed') "$($ui.Cards.Items.Count) / $($ui.Hero.Visibility)"
+      Go 'all'; Check 'Danach ist der obere Bereich wieder da' ($ui.Hero.Visibility -eq 'Visible')
       Go 'removed'; Pick $g; $win.UpdateLayout()
       Check 'Unter »Entfernt«: nur Wiederherstellen' ($ui.BtnRestore.Visibility -eq 'Visible' -and $ui.BtnApply.Visibility -eq 'Collapsed' -and $ui.BtnRemove.Visibility -eq 'Collapsed')
       $true }
