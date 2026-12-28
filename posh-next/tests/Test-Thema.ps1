@@ -7,6 +7,12 @@ foreach ($d in 'themes', 'previews') { [void][IO.Directory]::CreateDirectory("$d
 $was = if ([IO.File]::Exists("$real\library.json")) { (Get-FileHash "$real\library.json").Hash }
 foreach ($d in 'themes', 'previews') { if ([IO.Directory]::Exists("$real\$d")) { Copy-Item "$real\$d\*" "$data\$d" -Exclude '*.card.*' } }
 Copy-Item "$real\library.json" $data
+# Der Test braucht die Themen-Seite als neue Quelle: in der Kopie alles herausnehmen, was schon von dort kam
+$lib = [IO.File]::ReadAllText("$data\library.json") | ConvertFrom-Json
+$topic = @($lib.Sources | Where-Object Kind -eq 'Themenseite' | ForEach-Object Id)
+$lib.Sources = @($lib.Sources | Where-Object Kind -ne 'Themenseite'); $lib.Themes = @($lib.Themes | Where-Object { @($_.Src | Where-Object { $_ -notin $topic }).Count })
+foreach ($x in $lib.Themes) { $x.Src = @($x.Src | Where-Object { $_ -notin $topic }) }
+[IO.File]::WriteAllText("$data\library.json", ($lib | ConvertTo-Json -Depth 5))
 [IO.File]::WriteAllText("$data\language.txt", 'de')
 $env:POSHNEXT_DATA = $data; $env:POSHNEXT_MASK = '1'
 try {

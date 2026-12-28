@@ -27,6 +27,21 @@ try {
     $miss = @($ja | Where-Object { -not (Test-ThemeCommands $_) }); $false_ = @($nein | Where-Object { Test-ThemeCommands $_ })
     if ($miss.Count) { "FEHLER Befehl nicht erkannt: $($miss -join ' | ')" } else { "OK     Alle $($ja.Count) Schreibweisen eines Befehls werden erkannt" }
     if ($false_.Count) { "FEHLER Harmloses als Befehl erkannt: $($false_ -join ' | ')" } else { 'OK     Normale Themes werden nicht als Befehl erkannt' }
+    # Die Anzeige muss das ganze Skript zeigen, auch mehrzeilig in YAML und TOML
+    $yaml = "blocks:`n  - segments:`n      - type: command`n        properties:`n          shell: bash`n          script: |`n            one`n`n            curl -s wttr.in`n            fi`n            fi`n        style: plain`nfinal_space: true"
+    $toml = "[[blocks.segments]]`ntype = 'command'`n[blocks.segments.properties]`nscript = '''`ncurl -s wttr.in`necho ende`n'''`n"
+    $y = Get-ThemeCommandText $yaml; $m = Get-ThemeCommandText $toml; $j = Get-ThemeCommandText ('{"template":"{{ cmd \"calc\" }} ' + ('x' * 200) + ' ENDE"}')
+    if ($y -match 'script: \|' -and $y -match 'curl -s wttr\.in' -and @($y -split "`n" | Where-Object { $_.Trim() -eq 'fi' }).Count -eq 2 -and $y -notmatch 'style: plain|final_space') { 'OK     YAML-Skript wird vollstaendig angezeigt' } else { "FEHLER YAML-Skript: $y" }
+    if ($m -match 'curl -s wttr\.in' -and $m -match 'echo ende') { 'OK     TOML-Skript wird vollstaendig angezeigt' } else { "FEHLER TOML-Skript: $m" }
+    if ($j -match 'ENDE') { 'OK     Lange Vorlage wird nicht abgeschnitten' } else { "FEHLER Vorlage abgeschnitten: $j" }
+    $a = Get-ThemeCommandText "- type: command`n  properties:`n    command: cmd`n    args:`n    - /c`n    - calc LISTE`n  style: plain"
+    if ($a -match 'calc LISTE' -and $a -notmatch 'style: plain') { 'OK     Argumentliste wird mit angezeigt' } else { "FEHLER Argumentliste: $a" }
+    $q = Get-ThemeCommandText "- type: command`n  script: `"echo a;`n    echo ZWEITE`"`n  style: plain"
+    if ($q -match 'ZWEITE') { 'OK     Umgebrochener Befehl wird ganz angezeigt' } else { "FEHLER Umbruch: $q" }
+    $v = Get-ThemeCommandText "x: &s |`n  calc VERWEIS`nb:`n  type: command`n  script: *s"
+    if ($v -match 'calc VERWEIS') { 'OK     Verweise: ganze Datei wird angezeigt' } else { "FEHLER Verweis: $v" }
+    $leer = @($ja | Where-Object { -not (Get-ThemeCommandText $_) })
+    if ($leer.Count) { "FEHLER Rueckfrage ohne Inhalt: $($leer -join ' | ')" } else { 'OK     Zu jeder erkannten Schreibweise steht etwas in der Rueckfrage' }
   }
   $p = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', "`"$PSScriptRoot\..\ThemeManager.ps1`"", '-Shot', "`"$Out`"", '-Mode', 'Dark', '-ShotScript', 'tests\Befehle-Ablauf.ps1'
   if (-not $p.WaitForExit(150000)) { $p.Kill(); 'FEHLER Zeitlimit' }

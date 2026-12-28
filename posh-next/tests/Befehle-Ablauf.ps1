@@ -22,6 +22,19 @@ $script:steps = @(
     $script:c = $Themes['c0ffeec0ffeec0ff']; $script:n = $Themes.Values | Where-Object Name -eq 'agnoster' | Select-Object -First 1
     Pick $c; $script:before = Active
     Check 'Liste kennzeichnet das Theme' ($c.Badge -eq 'Befehle' -and $n.Badge -ne 'Befehle') $c.Badge
+    $row = { $ui.Nav.ItemsSource | Where-Object Id -eq 'cmd' }
+    $script:open = @($Themes.Values | Where-Object { -not $_.Removed -and $_.HasCommand -and -not $_.Image }).Count
+    Check 'Links steht "Befehle offen" mit allen offenen Themes' ($open -ge 1 -and (& $row).Count -eq $open) "$((& $row).Count) von $open"
+    $ui.Nav.SelectedItem = & $row
+    $shown = @($ui.Cards.ItemsSource)
+    Check 'Darin nur offene Themes mit Befehlen' ($shown.Count -eq $open -and 'mitbefehl' -in $shown.Name -and -not @($shown | Where-Object { -not $_.HasCommand -or $_.Image }).Count) $shown.Count
+    $win.UpdateLayout(); Save-Shot 'befehle-offen'
+    $ui.Nav.SelectedItem = $ui.Nav.ItemsSource | Where-Object Id -eq 'all'
+    $web = @($ui.Nav.ItemsSource | Where-Object Url | ForEach-Object Title)
+    Check 'Quellen links alphabetisch' (($web -join '|') -eq (($web | Sort-Object) -join '|')) ($web -join ', ')
+    Show-Manage; $m = @($ui.SrcList.ItemsSource | Where-Object CopyVis -eq 'Visible' | ForEach-Object Title); $ui.Manage.Visibility = 'Collapsed'
+    Check 'Quellen verwalten alphabetisch' ($m.Count -eq $web.Count -and ($m -join '|') -eq (($m | Sort-Object) -join '|'))
+    Pick $c
     Click $ui.BtnAllow
     Check 'Vorschau fragt erst nach und fuehrt nichts aus' (-not $c.Image -and $ui.BtnAllow.Content -eq 'Wirklich ausführen?' -and $ui.CmdWarn.Text -match 'echo hallo' -and -not @($jobs).Count) "$($ui.BtnAllow.Content)"
     Click $ui.BtnAllow
@@ -30,6 +43,8 @@ $script:steps = @(
   { if (-not (& $later)) { return $false }; Click $ui.BtnAllow; $true }
   { if (-not (& $idle)) { return $false }
     Check 'Nach der Bestaetigung entsteht die Vorschau' ([bool]$c.Image) $c.Error
+    $left = ($ui.Nav.ItemsSource | Where-Object Id -eq 'cmd').Count
+    Check 'Freigegebenes Theme zaehlt nicht mehr als offen' ([int]$left -eq $open - 1) "$left statt $($open - 1)"
     Pick $c
     Check 'Vorher keine Rueckfrage' ($ui.CmdWarn.Visibility -eq 'Collapsed' -and $ui.ApplyText.Text -eq 'Anwenden')
     Click $ui.BtnApply
@@ -64,7 +79,7 @@ $script:steps = @(
       Check 'Dein Theme »fcb« fragt nach und zeigt die Adresse' ((Active) -eq $before -and $ui.CmdWarn.Text -match 'openligadb') $f.Name
       $win.UpdateLayout(); Save-Shot 'befehle'
     } else { $Log.Add('       Theme fcb nicht in der Sammlung, nicht geprueft') }
-    Set-Language 'en'; Click $ui.BtnApply; $win.UpdateLayout()
+    $ui.Search.Text = ''; Set-Language 'en'; Pick $c; Click $ui.BtnApply; $win.UpdateLayout()
     Check 'Englisch' ($ui.ApplyText.Text -eq 'Really apply?' -and $ui.CmdWarn.Text -match '^This theme') $ui.ApplyText.Text
     $true }
 )

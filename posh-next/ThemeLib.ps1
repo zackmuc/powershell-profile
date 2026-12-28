@@ -298,12 +298,11 @@ function Test-ThemeCommands([string]$Text) {
 # Was ein Theme ausfuehren, nachladen oder verschicken wuerde, lesbar fuer die Rueckfrage
 function Get-ThemeCommandText([string]$Text) {
   $list = [Collections.Generic.List[string]]::new()
-  $call = $TemplateRisk + '[^}\r\n]{0,80}'
   try {
     $walk = [Collections.Generic.Stack[object]]::new(); $walk.Push(($Text | ConvertFrom-Json -ErrorAction Stop))
     while ($walk.Count) {
       $o = $walk.Pop()
-      if ($o -is [string]) { foreach ($x in [regex]::Matches($o, $call)) { $list.Add($x.Value.Trim()) }; continue }
+      if ($o -is [string]) { if ($o -cmatch $TemplateRisk) { $list.Add($o.Trim()) }; continue }   # die ganze Vorlage, nicht nur ein Ausschnitt
       if ($o -is [Array]) { foreach ($x in $o) { if ($null -ne $x) { $walk.Push($x) } }; continue }
       if ($o -isnot [Management.Automation.PSCustomObject]) { continue }
       if ($o.extends) { $list.Add("extends: $($o.extends)") }
@@ -314,9 +313,42 @@ function Get-ThemeCommandText([string]$Text) {
       foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [string] -or $p.Value -is [Array] -or $p.Value -is [Management.Automation.PSCustomObject]) { $walk.Push($p.Value) } }
     }
   } catch {}
-  # YAML, TOML oder unbekannter Aufbau: die betreffenden Zeilen zeigen
-  if (-not $list.Count) { foreach ($x in (Expand-ThemeText $Text) -split "`n") { if ($x -match '\b(command|script|shell|extends)\b' -or $x -cmatch $TemplateRisk -or $x -match $UrlRisk) { $list.Add($x.Trim()) } } }
-  ($list | Select-Object -Unique) -join "`n"
+  # YAML, TOML oder unbekannter Aufbau: die betreffenden Zeilen zeigen, mehrzeilige Skripte vollstaendig
+  if (-not $list.Count) {
+    # Am Original zerlegen: Expand-ThemeText wuerde Zeilen verbinden und \n in Skripten aufloesen
+    $lines = $Text -split '\r?\n'
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+      $x = Expand-ThemeText $lines[$i]
+      $isKey = $x -match '\b(command|script|shell|args|extends)\b["'']?\s*[:=]' -or $x -match '\btype["'']?\s*[:=]\s*(["'']*command\b|[*!&])'
+      # Beginnt hier ein mehrzeiliger Wert? YAML: "key: |" oder "key: >", TOML: drei Anfuehrungszeichen
+      $block = @()
+      if ($x -match '[:=]\s*("""|'''''')' -and ($x.Length - $x.Replace($Matches[1], '').Length) -eq 3) {
+        $quote = $Matches[1]
+        $block = @(for ($j = $i + 1; $j -lt $lines.Count; $j++) { $lines[$j]; if ($lines[$j].Contains($quote)) { break } })
+      } elseif ($x -match '^(\s*(?:-\s+)?)[\w"''.-]+\s*:\s*(.*)$') {
+        $indent = $Matches[1].Length; $val = $Matches[2]   # sofort merken, das naechste -match ueberschreibt $Matches
+        if ($isKey -or $val -match '^(?:!\S+\s+|&\S+\s+)?[|>]') {
+          # Alles tiefer Eingerueckte gehoert dazu (Block, Umbruch, Liste); eine Liste darf auch gleich tief stehen
+          $block = @(for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+              $z = $lines[$j]; $d = $z.Length - $z.TrimStart().Length
+              if ($z.Trim() -and $d -le $indent -and -not (-not $val.Trim() -and $d -eq $indent -and $z.TrimStart().StartsWith('- '))) { break }
+              $z })
+        }
+      }
+      $body = Expand-ThemeText ($block -join "`n")
+      if ($isKey -or $x -cmatch $TemplateRisk -or $x -match $UrlRisk -or $body -cmatch $TemplateRisk) {
+        if (-not $block.Count) { $list.Add($x.Trim()); continue }
+        $cut = ($block | Where-Object { $_.Trim() } | ForEach-Object { $_.Length - $_.TrimStart().Length } | Measure-Object -Minimum).Minimum
+        $list.Add((@($lines[$i].Trim()) + @($block | ForEach-Object { if ($_.Length -gt $cut) { '    ' + $_.Substring($cut) } else { '' } }) -join "`n").TrimEnd())
+        $i += $block.Count
+      }
+    }
+    # Umweg, den die Zeilen oben nicht treffen (auch Verweise "script: *a"): lieber die ganze Datei zeigen
+    if ((-not $list.Count -and (Test-ThemeCommands $Text)) -or $Text -match '\b(command|script|args)\b["'']?[ \t]*:[ \t]*\*') { $list.Clear(); $list.Add($Text.Trim()) }
+  }
+  $all = ($list | Select-Object -Unique) -join "`n"
+  if ($all.Length -gt 30000) { $all = $all.Substring(0, 30000) + "`n" + (L '… gekürzt, den Rest zeigt die Theme-Datei.' '… cut off, see the theme file for the rest.') }
+  $all
 }
 function Get-ThemeText([string]$Url) {
   $r = Invoke-WebRequest $Url -TimeoutSec 30 -Headers @{ 'User-Agent' = 'posh-theme-manager' }

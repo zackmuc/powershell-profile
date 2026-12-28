@@ -43,6 +43,10 @@ try {
   foreach ($d in 'themes', 'previews') { if ([IO.Directory]::Exists("$real\$d")) { Copy-Item "$real\$d\*" "$data\$d" -Exclude '*.card.*' } }
   Copy-Item "$real\library.json" $data; if ([IO.File]::Exists("$real\active.json")) { Copy-Item "$real\active.json" $data }
   $lib = [IO.File]::ReadAllText("$data\library.json") | ConvertFrom-Json
+  # Ohne die Hunderte Themes von Themen-Seiten, sonst sprengt das Laden aus dem Netz das Zeitlimit
+  $topic = @($lib.Sources | Where-Object Kind -eq 'Themenseite' | ForEach-Object Id)
+  $lib.Sources = @($lib.Sources | Where-Object Kind -ne 'Themenseite'); $lib.Themes = @($lib.Themes | Where-Object { @($_.Src | Where-Object { $_ -notin $topic }).Count })
+  foreach ($x in $lib.Themes) { $x.Src = @($x.Src | Where-Object { $_ -notin $topic }) }
   # Ein Theme, das es im Netz nicht gibt, mit vorhandener Datei: muss so bleiben
   $lib.Themes = @($lib.Themes) + [pscustomobject]@{ Id = 'feedfacefeedface'; Name = 'gibtsnicht'; Url = 'https://raw.githubusercontent.com/zackmuc/powershell-profile/posh-next/gibt-es-nicht.omp.json'; Author = 'test'; Src = @('mine'); Fav = $false; Removed = $false }
   [IO.File]::WriteAllText("$data\library.json", ($lib | ConvertTo-Json -Depth 5))

@@ -79,6 +79,8 @@ Unter **Quelle hinzufügen** eine Adresse eingeben, suchen und auswählen:
 
 Die Adresse einer Quelle lässt sich kopieren: links mit der Maus über die Zeile fahren und auf das Kopierzeichen klicken, oder in **Quellen verwalten** neben der Adresse.
 
+Links und in **Quellen verwalten** stehen zuerst die eigenen Sammlungen, darunter die Quellen alphabetisch.
+
 **Quellen verwalten** zeigt alle Quellen:
 
 - **Prüfen** oder **Alle prüfen** schaut nach, ob es die Quelle und ihre Themes noch gibt und ob dort weitere Themes liegen. Dabei wird nichts übernommen oder entfernt.
@@ -111,6 +113,7 @@ Manche Themes können mehr als anzeigen: bei jedem Prompt Programme starten (`cm
 - Auch beim Testen laufen die Befehle wirklich, es gibt keine abgeschottete Probe.
 - Ausnahme: Themes aus **Meine Sammlung** gelten als deine eigenen, ihre Vorschau entsteht ohne Rückfrage.
 - Verschleierte Schreibweisen werden mit erkannt. Trotzdem gilt: Nimm nur Themes aus Quellen, denen du traust.
+- Links sammelt **Befehle offen** alle Themes mit Befehlen, deren Vorschau du noch nicht erlaubt hast. Ist keines offen, fehlt der Eintrag.
 
 ### Themes aktualisieren
 
