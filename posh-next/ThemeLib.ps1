@@ -286,12 +286,28 @@ function Expand-ThemeText([string]$Text) {
   $t = [regex]::Replace($Text, '\\(?:u00|x|U000000)([0-7][0-9a-fA-F])', { param($x) [string][char][Convert]::ToInt32($x.Groups[1].Value, 16) }) -replace '\\\r?\n\s*', ''
   [regex]::Replace($t, '\\([\\"''/nrt])', { param($x) if ($x.Groups[1].Value -in 'n', 'r', 't') { ' ' } else { $x.Groups[1].Value } })
 }
+# Nennt ein Segment vom Typ "command" ueberhaupt etwas zum Ausfuehren? Manche Themes nutzen den Typ nur
+# als Huelle (etwa fuer Tipp-Texte). Nur bei sauberem JSON laesst sich das sicher sagen, sonst gilt: ja.
+function Test-CommandFilled([string]$Text) {
+  try { $json = $Text | ConvertFrom-Json -ErrorAction Stop } catch { return $true }
+  if ($json -isnot [Management.Automation.PSCustomObject]) { return $true }
+  $walk = [Collections.Generic.Stack[object]]::new(); $walk.Push($json)
+  while ($walk.Count) {
+    $o = $walk.Pop()
+    if ($o -is [Array]) { foreach ($x in $o) { if ($null -ne $x) { $walk.Push($x) } }; continue }
+    if ($o -isnot [Management.Automation.PSCustomObject]) { continue }
+    if ($o.type -eq 'command') { foreach ($s in $o, $o.properties, $o.options) { if ($s.command -or $s.script -or $s.shell -or $s.args) { return $true } } }
+    foreach ($p in $o.PSObject.Properties) { if ($null -ne $p.Value) { $walk.Push($p.Value) } }
+  }
+  $false
+}
 # Bringt ein Theme eigene Befehle mit (Segment "command" oder Aufruf in einer Vorlage), schickt es Daten weg
 # oder laedt es andere Configs nach ("extends")?
 function Test-ThemeCommands([string]$Text) {
   $t = Expand-ThemeText $Text
   # Der zweite "type"-Ausdruck: YAML-Umwege wie "type: !!str command" oder "type: *verweis" gelten vorsichtshalber als Befehl
-  $t -match '\btype["'']*\s*[:=]\s*["'']*command\b' -or $t -match '\btype["'']?[ \t]*:[ \t]*[*!&>|]' -or
+  $segment = $t -match '\btype["'']*\s*[:=]\s*["'']*command\b' -or $t -match '\btype["'']?[ \t]*:[ \t]*[*!&>|]'
+  ($segment -and (Test-CommandFilled $Text)) -or
   $t -match '(?m)(^|[{,])\s*["'']?extends["'']?\s*[:=](?![ \t]*(""|'''')[ \t]*([,}\r]|$))' -or
   $t -cmatch $TemplateRisk -or $t -match $UrlRisk
 }
@@ -308,7 +324,10 @@ function Get-ThemeCommandText([string]$Text) {
       if ($o.extends) { $list.Add("extends: $($o.extends)") }
       if ("$($o.url)".Contains('{{') -and "$($o.url)" -notmatch '^https://wakatime\.com/') { $list.Add("url: $($o.url)") }
       if ($o.type -eq 'command') {
-        foreach ($s in $o, $o.properties, $o.options) { if ($s.command -or $s.script) { $list.Add((@(@($s.shell, $s.command) + @($s.args) + @($s.script) | Where-Object { $_ }) -join ' ')) } }
+        $found = $false
+        foreach ($s in $o, $o.properties, $o.options) { if ($s.command -or $s.script) { $found = $true; $list.Add((@(@($s.shell, $s.command) + @($s.args) + @($s.script) | Where-Object { $_ }) -join ' ')) } }
+        # Nur der Typ allein sagt nichts: dann das ganze Segment zeigen
+        if (-not $found) { $list.Add((L 'Ein Segment vom Typ "command", aber ohne Befehl und ohne Skript. Das steht darin:' 'A segment of type "command", but with no command and no script. This is what it contains:') + "`n" + ($o | ConvertTo-Json -Depth 5)) }
       }
       foreach ($p in $o.PSObject.Properties) { if ($p.Value -is [string] -or $p.Value -is [Array] -or $p.Value -is [Management.Automation.PSCustomObject]) { $walk.Push($p.Value) } }
     }
@@ -343,6 +362,7 @@ function Get-ThemeCommandText([string]$Text) {
         $i += $block.Count
       }
     }
+    if ($list.Count -and -not @($list -notmatch '^\W*type["'']?\s*[:=]\s*["'']*command["'',\s]*$').Count) { $list.Add((L 'Die Datei nennt nur den Typ "command", aber keinen Befehl und kein Skript.' 'The file only names the type "command", but no command and no script.')) }
     # Umweg, den die Zeilen oben nicht treffen (auch Verweise "script: *a"): lieber die ganze Datei zeigen
     if ((-not $list.Count -and (Test-ThemeCommands $Text)) -or $Text -match '\b(command|script|args)\b["'']?[ \t]*:[ \t]*\*') { $list.Clear(); $list.Add($Text.Trim()) }
   }
@@ -408,7 +428,7 @@ function Get-ThemeDetails($Theme, [switch]$AllowCommands) {
     $res.Lines = 1 + [regex]::Matches($txt, '["'']?newline["'']?\s*[:=]\s*true').Count
     $res.Style = if ($txt -match '["'']?style["'']?\s*[:=]\s*["'']?(powerline|diamond)') { 'Powerline' } else { 'Minimal' }
     # Themes koennen Befehle enthalten (Segment "command") oder andere Configs nachladen ("extends").
-    $res.HasCommand = ('command' -in $types) -or (Test-ThemeCommands $txt)
+    $res.HasCommand = Test-ThemeCommands $txt
     if ($res.HasCommand -and -not $AllowCommands) { $res.Error = L 'Enthält Befehle – Vorschau erst nach Klick' 'Runs commands – preview only after a click'; return $res }
     $svg = [IO.Path]::Combine($PreviewDir, "$($Theme.Id).svg")
     if (-not [IO.File]::Exists($svg)) {
