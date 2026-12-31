@@ -6,7 +6,15 @@ $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 try { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' } catch {}
 $file = "$Data\updates.txt"
-$old = @(if ([IO.File]::Exists($file)) { [IO.File]::ReadAllLines($file) })
+# Nur eine Pruefung gleichzeitig: laeuft schon eine (Hintergrund oder poshupdate), warten und deren Ergebnis nehmen
+$start = [DateTime]::Now
+$lock = [Threading.Mutex]::new($false, "Local\posh-next-update-$($Data -replace '\W', '_')")
+$mine = try { $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+if (-not $mine) {
+  $mine = try { $lock.WaitOne(120000) } catch [Threading.AbandonedMutexException] { $true }
+  if ([IO.File]::GetLastWriteTime($file) -ge $start) { if ($mine) { $lock.ReleaseMutex() }; return }
+}
+$old =@(if ([IO.File]::Exists($file)) { [IO.File]::ReadAllLines($file) })
 $rows = [Collections.Generic.List[string]]::new(); $ok = 0
 
 # PowerShell (Store) und oh-my-posh: neueste Version direkt beim Hersteller
@@ -44,4 +52,12 @@ else { $found = $old | Where-Object { $_.Split("`t")[1] -notin ($skip + 'winget-
 foreach ($f in $found) { $rows.Add($f) }
 
 # Nur bei mindestens einer Antwort speichern, sonst bleibt der alte Stand
-if ($ok) { [IO.File]::WriteAllLines("$file.$PID.neu", $rows); [IO.File]::Move("$file.$PID.neu", $file, $true) } # eigene Zwischendatei: Hintergrund und poshupdate koennen gleichzeitig laufen
+if ($ok) {
+  $new = "$file.$PID.neu"; [IO.File]::WriteAllLines($new, $rows)
+  # Die Datei kann kurz belegt sein (ein anderes Fenster liest sie gerade, Virenscanner): ein paar Mal versuchen
+  foreach ($n in 1..25) { try { [IO.File]::Move($new, $file, $true); break } catch { Start-Sleep -Milliseconds 200 } }
+  [IO.File]::Delete($new)   # nach gegluecktem Verschieben gibt es sie nicht mehr
+}
+# Reste frueherer Laeufe wegraeumen
+foreach ($f in [IO.Directory]::GetFiles($Data, 'updates.txt.*.neu')) { if ([IO.File]::GetLastWriteTime($f) -lt [DateTime]::Now.AddMinutes(-10)) { try { [IO.File]::Delete($f) } catch {} } }
+if ($mine) { $lock.ReleaseMutex() }
