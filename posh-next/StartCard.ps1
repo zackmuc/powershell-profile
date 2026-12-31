@@ -89,7 +89,7 @@ function global:Get-PoshUpdates([switch]$Detail) {
       if ((& $n $a) -ge (& $n $b)) { continue }
     } elseif (-not $now) { continue }
     # Schon geladen, aber noch nicht aktiv: Windows wechselt erst, wenn das Programm geschlossen ist
-    $cmd = $p[4]; $ready = $Detail -and $own -and (Get-PoshInstalled $p[1] -Staged) -eq $p[3] -and $p[1] -ne 'Microsoft.PowerShell'
+    $cmd = $p[4]; $ready = $Detail -and $own -and (Get-PoshInstalled $p[1] -Staged) -eq $p[3] -and $p[1] -notin 'Microsoft.PowerShell', 'Microsoft.WindowsTerminal.Canary'
     if ($ready) { $cmd = 'Schon heruntergeladen. Wird aktiv, wenn alle Fenster davon geschlossen sind.' }
     $name = $p[0] -replace '\s+v?\d+(\.\d+)+$' -replace '^Windows[- ]Terminal$', 'Windows Terminal' -replace '^Intelligentes Terminal$', 'Intelligent Terminal'
     @{ Id = $p[1]; Name = $name; Shell = $own; Now = $now; New = $p[3]; Command = $cmd }
@@ -169,6 +169,36 @@ function global:poshupdate([switch]$Neu) {
   }
   if ([IO.File]::Exists($f)) { [Console]::Write((Get-PoshUpdateText)) }
 }
+# Startet CanaryUpdate.ps1 ueber WMI: so gehoert der Prozess nicht zum Terminal und ueberlebt das Schliessen
+function global:Start-PoshCanaryHelper([string]$Uri, [switch]$Test) {
+  $line = "`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$($PoshNext.Root)\CanaryUpdate.ps1`" -Data `"$($PoshNext.Data)`" -Uri `"$Uri`""
+  if ($Test) { $line += ' -Test' }
+  $hidden = New-CimInstance -CimClass (Get-CimClass Win32_ProcessStartup) -Property @{ ShowWindow = [uint16]0 } -ClientOnly
+  Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $line; ProcessStartupInformation = $hidden }
+}
+# Installiert die neueste Canary-Version sofort, statt auf das zweimalige Neustarten zu warten. Fragt vorher.
+function global:canaryupdate {
+  $now = Get-PoshInstalled 'Microsoft.WindowsTerminal.Canary'
+  if (-not $now) { Write-Host '  Terminal Canary ist nicht installiert.' -ForegroundColor Yellow; return }
+  try {
+    $r = Invoke-WebRequest 'https://aka.ms/terminal-canary-installer' -TimeoutSec 20
+    $text = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
+    $x = [xml]$text.TrimStart([char]0xFEFF)
+    $uri = "$($x.AppInstaller.Uri)"
+    if ($uri -notmatch '^https://[^\s"]+\.appinstaller$' -or "$($x.AppInstaller.MainBundle.Uri)" -notmatch 'WindowsTerminalCanary_(\d+(\.\d+){3})_') { throw 'unerwartete Antwort' }
+    $new = $Matches[1]
+  } catch { Write-Host '  Die neueste Version ließ sich nicht abfragen. Bist du online?' -ForegroundColor Yellow; return }
+  if ([version]$now -ge [version]$new) { Write-Host "  Terminal Canary ist aktuell ($now)." -ForegroundColor Green; return }
+  Write-Host "  Terminal Canary $now  →  $new"
+  Write-Host '  Dabei schließen sich ALLE Canary-Fenster. Laufende Befehle darin brechen ab.' -ForegroundColor Yellow
+  $f = "$($PoshNext.Data)\canary-workspace.txt"
+  if ([IO.File]::Exists($f)) { Write-Host "  Danach öffnet sich deine Sammlung »$([IO.File]::ReadAllText($f).Trim())«." -ForegroundColor DarkGray }
+  if ((Read-Host '  Jetzt aktualisieren? (j/n)') -notmatch '^\s*(j|ja|y|yes)\s*$') { Write-Host '  Abgebrochen, nichts geändert.' -ForegroundColor DarkGray; return }
+  $res = Start-PoshCanaryHelper $uri
+  if ($res.ReturnValue -ne 0) { Write-Host "  Der Helfer ließ sich nicht starten (Code $($res.ReturnValue))." -ForegroundColor Yellow; return }
+  Write-Host '  Läuft. Gleich schließt sich Canary und öffnet sich danach neu.' -ForegroundColor DarkGray
+}
+
 function global:Show-PoshCard([ValidateSet('Zeile', 'Karte', 'Dashboard')][string]$Style = 'Karte') {
   $e = [char]27; $d = Get-PoshCardData
   $rgb = { param($hex) $v = [Convert]::ToInt32($hex.Substring(1), 16); "$($v -shr 16);$(($v -shr 8) -band 255);$($v -band 255)" }

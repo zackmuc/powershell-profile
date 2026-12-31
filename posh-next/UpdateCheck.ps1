@@ -36,7 +36,7 @@ try {
   $r = Invoke-WebRequest 'https://aka.ms/terminal-canary-installer' -TimeoutSec 20
   $x = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { $r.Content }
   if ($x -notmatch 'WindowsTerminalCanary_(\d+(\.\d+){3})_') { throw 'keine Version gefunden' }
-  $rows.Add("Terminal Canary`t$canary`t`t$($Matches[1])`tZweimal neu starten: alle Fenster zu, öffnen, eine Minute warten, wieder zu und öffnen."); $ok++
+  $rows.Add("Terminal Canary`t$canary`t`t$($Matches[1])`tcanaryupdate    (schließt alle Canary-Fenster, fragt vorher)"); $ok++
 } catch { $old | Where-Object { $_.Split("`t")[1] -eq $canary } | ForEach-Object { $rows.Add($_) } }
 
 # Alles andere: winget

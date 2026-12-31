@@ -51,6 +51,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -STA -File .\powershell-profile\posh-nex
 | `mythemes` | öffnet den Theme-Manager in einem eigenen Fenster |
 | `poshupdate` | zeigt verfügbare Updates mit Befehl zum Kopieren; ist der Stand älter als eine Stunde, prüft es vorher neu |
 | `poshupdate -Neu` | prüft sofort neu (etwa 20 Sekunden) |
+| `canaryupdate` | installiert die neueste Version von Terminal Canary sofort und öffnet es wieder; **schließt alle Canary-Fenster**, fragt vorher. Soll danach immer eine gespeicherte Fenstersammlung aufgehen, ihren Namen in `~\.posh-next\canary-workspace.txt` schreiben |
 | `poshinfo` | zeigt Theme, Pfade, erkanntes Terminal und Ladezeiten |
 
 ## Theme-Manager
@@ -200,7 +201,9 @@ Statt des Dashboards gibt es die Varianten `Karte` und `Zeile`. Umstellen in `pr
 | Datei | Aufgabe |
 |---|---|
 | `profile-next.ps1` | schneller Start |
-| `StartCard.ps1` | Startkarte, Terminal-Erkennung, `poshupdate`, `poshinfo` |
+| `StartCard.ps1` | Startkarte, Terminal-Erkennung, `poshupdate`, `canaryupdate`, `poshinfo` |
+| `CanaryUpdate.ps1` | unsichtbarer Helfer für `canaryupdate` |
+| `CanaryAutostart.ps1` | öffnet die Fenstersammlung aus `canary-workspace.txt` nach jeder Anmeldung; `-Remove` schaltet das wieder ab |
 | `UpdateCheck.ps1` | Update-Prüfung im Hintergrund |
 | `ThemeManager.ps1` | Oberfläche |
 | `ThemeLib.ps1` | Themes suchen, laden und Vorschauen erzeugen |
